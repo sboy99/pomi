@@ -12,7 +12,7 @@ import (
 // process exit code.
 func Execute(args []string, stdout, stderr io.Writer, version string) int {
 	args = normalizeArgs(args)
-	root := newRoot(stdout, stderr, version)
+	root := newRoot(stdout, stderr, version, args)
 	if name, unknown := unknownCommand(root, args); unknown {
 		writeUnknown(stderr, name)
 		return 1
@@ -25,7 +25,7 @@ func Execute(args []string, stdout, stderr io.Writer, version string) int {
 	return 0
 }
 
-func newRoot(stdout, stderr io.Writer, version string) *cobra.Command {
+func newRoot(stdout, stderr io.Writer, version string, args []string) *cobra.Command {
 	root := &cobra.Command{
 		Use:           "pomi",
 		Version:       version,
@@ -39,15 +39,15 @@ func newRoot(stdout, stderr io.Writer, version string) *cobra.Command {
 	root.SetHelpFunc(helpFunc)
 	root.CompletionOptions.DisableDefaultCmd = true
 	for _, spec := range commandSpecs {
-		root.AddCommand(commandFor(spec))
+		root.AddCommand(commandFor(spec, args))
 	}
 	root.AddCommand(versionCommand(version))
 	return root
 }
 
-func commandFor(spec commandSpec) *cobra.Command {
+func commandFor(spec commandSpec, args []string) *cobra.Command {
 	if spec.Name == "start" {
-		return startCommand(spec)
+		return startCommand(spec, args[min(1, len(args)):])
 	}
 	return stubCommand(spec)
 }
