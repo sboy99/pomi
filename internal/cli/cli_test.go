@@ -20,7 +20,6 @@ func run(args ...string) result {
 
 func TestExecuteRoutesEveryNameAndAliasToItsCommand(t *testing.T) {
 	routes := map[string][]string{
-		"start":  {"start", "purr", "go", "begin"},
 		"pause":  {"pause", "loaf", "hold"},
 		"resume": {"resume", "wake", "continue", "unpause"},
 		"skip":   {"skip", "hop", "next"},
@@ -40,6 +39,18 @@ func TestExecuteRoutesEveryNameAndAliasToItsCommand(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestExecuteRoutesStartNamesToPlan(t *testing.T) {
+	for _, name := range []string{"start", "purr", "go", "begin"} {
+		t.Run(name, func(t *testing.T) {
+			got := run(name)
+
+			if got.code != 0 || !strings.Contains(got.stdout, "Pomi plan") {
+				t.Errorf("got %+v, want exit 0 and a plan", got)
+			}
+		})
 	}
 }
 
@@ -88,7 +99,7 @@ func TestExecuteLeavesLaterArgumentsUntouched(t *testing.T) {
 	for _, args := range [][]string{
 		{"start", "--mood", "TIGER"},
 		{"pause", "LOAF"},
-		{"start", "--focus", "--40M"},
+		{"status", "--FOCUS", "--40M"},
 	} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			got := run(args...)

@@ -39,10 +39,17 @@ func newRoot(stdout, stderr io.Writer, version string) *cobra.Command {
 	root.SetHelpFunc(helpFunc)
 	root.CompletionOptions.DisableDefaultCmd = true
 	for _, spec := range commandSpecs {
-		root.AddCommand(stubCommand(spec))
+		root.AddCommand(commandFor(spec))
 	}
 	root.AddCommand(versionCommand(version))
 	return root
+}
+
+func commandFor(spec commandSpec) *cobra.Command {
+	if spec.Name == "start" {
+		return startCommand(spec)
+	}
+	return stubCommand(spec)
 }
 
 func stubCommand(spec commandSpec) *cobra.Command {
