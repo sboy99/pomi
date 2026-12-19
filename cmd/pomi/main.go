@@ -2,19 +2,15 @@
 package main
 
 import (
-	"fmt"
-	"io"
 	"os"
+
+	"github.com/sboy99/pomi/internal/cli"
 )
 
 // version is overridden at build time with
 // -ldflags "-X main.version=<value>".
 var version = "dev"
 
-func run(out io.Writer) {
-	fmt.Fprintf(out, "pomi %s\n", version)
-}
-
 func main() {
-	run(os.Stdout)
+	os.Exit(cli.Execute(os.Args[1:], os.Stdout, os.Stderr, version))
 }
