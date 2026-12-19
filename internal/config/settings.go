@@ -28,6 +28,11 @@ type Settings struct {
 	Rounds        int // 0 means run until stopped
 	FocusDuration time.Duration
 	BreakDuration time.Duration
+	WarningLead   time.Duration // 0 disables the warning cue
+	Sounds        bool
+	PawTicks      bool
+	Notifications bool
+	Quiet         bool
 }
 
 // Raw holds flag values exactly as the user typed them. Empty means unset.
@@ -36,6 +41,12 @@ type Raw struct {
 	Focus  string
 	Break  string
 	Rounds string
+
+	WarningLead string
+	NoPaws      bool
+	Hush        bool
+	NoNotify    bool
+	Quiet       bool
 }
 
 // Resolve turns raw flag values into Settings, or reports the first invalid one.
@@ -57,7 +68,15 @@ func Resolve(raw Raw) (Settings, error) {
 	if err != nil {
 		return Settings{}, err
 	}
-	return Settings{Preset: preset, Rounds: rounds, FocusDuration: focus, BreakDuration: rest}, nil
+	lead, err := parseWarningLead(raw.WarningLead)
+	if err != nil {
+		return Settings{}, err
+	}
+	return Settings{
+		Preset: preset, Rounds: rounds, FocusDuration: focus, BreakDuration: rest,
+		WarningLead: lead, Sounds: !raw.Hush, PawTicks: !raw.NoPaws,
+		Notifications: !raw.NoNotify, Quiet: raw.Quiet,
+	}, nil
 }
 
 type presetLengths struct{ focus, rest time.Duration }
@@ -130,6 +149,8 @@ const (
 	FieldFocus  Field = "focus"
 	FieldBreak  Field = "break"
 	FieldRounds Field = "rounds"
+
+	FieldWarningLead Field = "warning lead"
 )
 
 // FieldError is a validation failure for one setting.

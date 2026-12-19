@@ -13,7 +13,7 @@ func TestResolveDefaultsToShortPreset(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Resolve() error = %v", err)
 	}
-	want := Settings{Preset: PresetShort, Rounds: 4, FocusDuration: 25 * time.Minute, BreakDuration: 5 * time.Minute}
+	want := withDefaultCues(PresetShort, 4, 25*time.Minute, 5*time.Minute)
 	if got != want {
 		t.Errorf("Resolve() = %+v, want %+v", got, want)
 	}
@@ -26,20 +26,20 @@ func TestResolvePicksPresetAndLetsExplicitValuesWin(t *testing.T) {
 		raw  Raw
 		want Settings
 	}{
-		{"tiger", Raw{Mood: "tiger"}, Settings{PresetLong, 4, 50 * minute, 10 * minute}},
-		{"kitten", Raw{Mood: "kitten"}, Settings{PresetShort, 4, 25 * minute, 5 * minute}},
-		{"short synonym", Raw{Mood: "short"}, Settings{PresetShort, 4, 25 * minute, 5 * minute}},
-		{"classic synonym", Raw{Mood: "classic"}, Settings{PresetShort, 4, 25 * minute, 5 * minute}},
-		{"long synonym", Raw{Mood: "long"}, Settings{PresetLong, 4, 50 * minute, 10 * minute}},
-		{"deep synonym", Raw{Mood: "deep"}, Settings{PresetLong, 4, 50 * minute, 10 * minute}},
-		{"mood is case-insensitive", Raw{Mood: "TiGeR"}, Settings{PresetLong, 4, 50 * minute, 10 * minute}},
-		{"explicit focus beats mood", Raw{Mood: "tiger", Focus: "40m"}, Settings{PresetLong, 4, 40 * minute, 10 * minute}},
-		{"explicit break beats mood", Raw{Mood: "tiger", Break: "8m"}, Settings{PresetLong, 4, 50 * minute, 8 * minute}},
-		{"focus and break without mood", Raw{Focus: "40m", Break: "8m"}, Settings{PresetShort, 4, 40 * minute, 8 * minute}},
-		{"compound duration", Raw{Focus: "1h30m"}, Settings{PresetShort, 4, 90 * minute, 5 * minute}},
-		{"rounds", Raw{Rounds: "7"}, Settings{PresetShort, 7, 25 * minute, 5 * minute}},
-		{"rounds zero means until stopped", Raw{Rounds: "0"}, Settings{PresetShort, 0, 25 * minute, 5 * minute}},
-		{"exactly 24h is allowed", Raw{Focus: "24h"}, Settings{PresetShort, 4, 24 * time.Hour, 5 * minute}},
+		{"tiger", Raw{Mood: "tiger"}, withDefaultCues(PresetLong, 4, 50*minute, 10*minute)},
+		{"kitten", Raw{Mood: "kitten"}, withDefaultCues(PresetShort, 4, 25*minute, 5*minute)},
+		{"short synonym", Raw{Mood: "short"}, withDefaultCues(PresetShort, 4, 25*minute, 5*minute)},
+		{"classic synonym", Raw{Mood: "classic"}, withDefaultCues(PresetShort, 4, 25*minute, 5*minute)},
+		{"long synonym", Raw{Mood: "long"}, withDefaultCues(PresetLong, 4, 50*minute, 10*minute)},
+		{"deep synonym", Raw{Mood: "deep"}, withDefaultCues(PresetLong, 4, 50*minute, 10*minute)},
+		{"mood is case-insensitive", Raw{Mood: "TiGeR"}, withDefaultCues(PresetLong, 4, 50*minute, 10*minute)},
+		{"explicit focus beats mood", Raw{Mood: "tiger", Focus: "40m"}, withDefaultCues(PresetLong, 4, 40*minute, 10*minute)},
+		{"explicit break beats mood", Raw{Mood: "tiger", Break: "8m"}, withDefaultCues(PresetLong, 4, 50*minute, 8*minute)},
+		{"focus and break without mood", Raw{Focus: "40m", Break: "8m"}, withDefaultCues(PresetShort, 4, 40*minute, 8*minute)},
+		{"compound duration", Raw{Focus: "1h30m"}, withDefaultCues(PresetShort, 4, 90*minute, 5*minute)},
+		{"rounds", Raw{Rounds: "7"}, withDefaultCues(PresetShort, 7, 25*minute, 5*minute)},
+		{"rounds zero means until stopped", Raw{Rounds: "0"}, withDefaultCues(PresetShort, 0, 25*minute, 5*minute)},
+		{"exactly 24h is allowed", Raw{Focus: "24h"}, withDefaultCues(PresetShort, 4, 24*time.Hour, 5*minute)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -90,5 +90,13 @@ func TestResolveRejectsInvalidValuesNamingTheField(t *testing.T) {
 				t.Errorf("error %q does not contain %q", fieldErr.Error(), tt.wantText)
 			}
 		})
+	}
+}
+
+// withDefaultCues builds the settings a user gets when no cue flags are given.
+func withDefaultCues(preset Preset, rounds int, focus, rest time.Duration) Settings {
+	return Settings{
+		Preset: preset, Rounds: rounds, FocusDuration: focus, BreakDuration: rest,
+		WarningLead: 30 * time.Second, Sounds: true, PawTicks: true, Notifications: true,
 	}
 }
