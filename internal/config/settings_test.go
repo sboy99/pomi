@@ -20,26 +20,26 @@ func TestResolveDefaultsToShortPreset(t *testing.T) {
 }
 
 func TestResolvePicksPresetAndLetsExplicitValuesWin(t *testing.T) {
-	min := time.Minute
+	minute := time.Minute
 	tests := []struct {
 		name string
 		raw  Raw
 		want Settings
 	}{
-		{"tiger", Raw{Mood: "tiger"}, Settings{PresetLong, 4, 50 * min, 10 * min}},
-		{"kitten", Raw{Mood: "kitten"}, Settings{PresetShort, 4, 25 * min, 5 * min}},
-		{"short synonym", Raw{Mood: "short"}, Settings{PresetShort, 4, 25 * min, 5 * min}},
-		{"classic synonym", Raw{Mood: "classic"}, Settings{PresetShort, 4, 25 * min, 5 * min}},
-		{"long synonym", Raw{Mood: "long"}, Settings{PresetLong, 4, 50 * min, 10 * min}},
-		{"deep synonym", Raw{Mood: "deep"}, Settings{PresetLong, 4, 50 * min, 10 * min}},
-		{"mood is case-insensitive", Raw{Mood: "TiGeR"}, Settings{PresetLong, 4, 50 * min, 10 * min}},
-		{"explicit focus beats mood", Raw{Mood: "tiger", Focus: "40m"}, Settings{PresetLong, 4, 40 * min, 10 * min}},
-		{"explicit break beats mood", Raw{Mood: "tiger", Break: "8m"}, Settings{PresetLong, 4, 50 * min, 8 * min}},
-		{"focus and break without mood", Raw{Focus: "40m", Break: "8m"}, Settings{PresetShort, 4, 40 * min, 8 * min}},
-		{"compound duration", Raw{Focus: "1h30m"}, Settings{PresetShort, 4, 90 * min, 5 * min}},
-		{"rounds", Raw{Rounds: "7"}, Settings{PresetShort, 7, 25 * min, 5 * min}},
-		{"rounds zero means until stopped", Raw{Rounds: "0"}, Settings{PresetShort, 0, 25 * min, 5 * min}},
-		{"exactly 24h is allowed", Raw{Focus: "24h"}, Settings{PresetShort, 4, 24 * time.Hour, 5 * min}},
+		{"tiger", Raw{Mood: "tiger"}, Settings{PresetLong, 4, 50 * minute, 10 * minute}},
+		{"kitten", Raw{Mood: "kitten"}, Settings{PresetShort, 4, 25 * minute, 5 * minute}},
+		{"short synonym", Raw{Mood: "short"}, Settings{PresetShort, 4, 25 * minute, 5 * minute}},
+		{"classic synonym", Raw{Mood: "classic"}, Settings{PresetShort, 4, 25 * minute, 5 * minute}},
+		{"long synonym", Raw{Mood: "long"}, Settings{PresetLong, 4, 50 * minute, 10 * minute}},
+		{"deep synonym", Raw{Mood: "deep"}, Settings{PresetLong, 4, 50 * minute, 10 * minute}},
+		{"mood is case-insensitive", Raw{Mood: "TiGeR"}, Settings{PresetLong, 4, 50 * minute, 10 * minute}},
+		{"explicit focus beats mood", Raw{Mood: "tiger", Focus: "40m"}, Settings{PresetLong, 4, 40 * minute, 10 * minute}},
+		{"explicit break beats mood", Raw{Mood: "tiger", Break: "8m"}, Settings{PresetLong, 4, 50 * minute, 8 * minute}},
+		{"focus and break without mood", Raw{Focus: "40m", Break: "8m"}, Settings{PresetShort, 4, 40 * minute, 8 * minute}},
+		{"compound duration", Raw{Focus: "1h30m"}, Settings{PresetShort, 4, 90 * minute, 5 * minute}},
+		{"rounds", Raw{Rounds: "7"}, Settings{PresetShort, 7, 25 * minute, 5 * minute}},
+		{"rounds zero means until stopped", Raw{Rounds: "0"}, Settings{PresetShort, 0, 25 * minute, 5 * minute}},
+		{"exactly 24h is allowed", Raw{Focus: "24h"}, Settings{PresetShort, 4, 24 * time.Hour, 5 * minute}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
