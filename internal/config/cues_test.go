@@ -18,8 +18,8 @@ func TestResolveCueAndOutputSettings(t *testing.T) {
 		{"zero lead disables", Raw{WarningLead: "0"}, Settings{WarningLead: 0, Sounds: true, PawTicks: true, Notifications: true}},
 		{"zero with unit disables", Raw{WarningLead: "0s"}, Settings{WarningLead: 0, Sounds: true, PawTicks: true, Notifications: true}},
 		{"lead longer than phase", Raw{WarningLead: "10m"}, Settings{WarningLead: 10 * time.Minute, Sounds: true, PawTicks: true, Notifications: true}},
-		{"no paws", Raw{NoPaws: true}, Settings{WarningLead: 30 * time.Second, Sounds: true, PawTicks: false, Notifications: true}},
-		{"hush keeps notifications", Raw{Hush: true}, Settings{WarningLead: 30 * time.Second, Sounds: false, PawTicks: true, Notifications: true}},
+		{"no paws", Raw{NoTicks: true}, Settings{WarningLead: 30 * time.Second, Sounds: true, PawTicks: false, Notifications: true}},
+		{"hush keeps notifications", Raw{Mute: true}, Settings{WarningLead: 30 * time.Second, Sounds: false, PawTicks: true, Notifications: true}},
 		{"no notify keeps sounds", Raw{NoNotify: true}, Settings{WarningLead: 30 * time.Second, Sounds: true, PawTicks: true, Notifications: false}},
 		{"quiet", Raw{Quiet: true}, Settings{WarningLead: 30 * time.Second, Sounds: true, PawTicks: true, Notifications: true, Quiet: true}},
 	}

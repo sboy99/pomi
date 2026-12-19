@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// Preset is a named pair of focus and break lengths (the "mood").
+// Preset is a named pair of focus and break lengths (the "mood" flag).
 type Preset string
 
 // The two presets.
@@ -37,21 +37,21 @@ type Settings struct {
 
 // Raw holds flag values exactly as the user typed them. Empty means unset.
 type Raw struct {
-	Mood   string
+	Preset string
 	Focus  string
 	Break  string
 	Rounds string
 
 	WarningLead string
-	NoPaws      bool
-	Hush        bool
+	NoTicks     bool
+	Mute        bool
 	NoNotify    bool
 	Quiet       bool
 }
 
 // Resolve turns raw flag values into Settings, or reports the first invalid one.
 func Resolve(raw Raw) (Settings, error) {
-	preset, err := parsePreset(raw.Mood)
+	preset, err := parsePreset(raw.Preset)
 	if err != nil {
 		return Settings{}, err
 	}
@@ -74,7 +74,7 @@ func Resolve(raw Raw) (Settings, error) {
 	}
 	return Settings{
 		Preset: preset, Rounds: rounds, FocusDuration: focus, BreakDuration: rest,
-		WarningLead: lead, Sounds: !raw.Hush, PawTicks: !raw.NoPaws,
+		WarningLead: lead, Sounds: !raw.Mute, PawTicks: !raw.NoTicks,
 		Notifications: !raw.NoNotify, Quiet: raw.Quiet,
 	}, nil
 }
@@ -86,18 +86,18 @@ var presetDurations = map[Preset]presetLengths{
 	PresetLong:  {focus: 50 * time.Minute, rest: 10 * time.Minute},
 }
 
-var moodSynonyms = map[string]Preset{
+var presetSynonyms = map[string]Preset{
 	"kitten": PresetShort, "short": PresetShort, "classic": PresetShort,
 	"tiger": PresetLong, "long": PresetLong, "deep": PresetLong,
 }
 
-func parsePreset(mood string) (Preset, error) {
-	if mood == "" {
+func parsePreset(name string) (Preset, error) {
+	if name == "" {
 		return PresetShort, nil
 	}
-	preset, ok := moodSynonyms[strings.ToLower(strings.TrimSpace(mood))]
+	preset, ok := presetSynonyms[strings.ToLower(strings.TrimSpace(name))]
 	if !ok {
-		return "", fieldErrorf(FieldMood, "unknown mood %q, choose one of: %s", mood, moodChoices)
+		return "", fieldErrorf(FieldPreset, "unknown mood %q, choose one of: %s", name, presetChoices)
 	}
 	return preset, nil
 }
@@ -114,7 +114,7 @@ func durationOr(field Field, raw string, fallback time.Duration) (time.Duration,
 		return 0, fieldErrorf(field, "%q is not a duration like 25m or 1h30m", raw)
 	}
 	if d <= 0 || d > maxDuration {
-		return 0, fieldErrorf(field, "%q must be more than 0 and at most 24h", raw)
+		return 0, fieldErrorf(field, "%q must be more than 0 and at most %s", raw, maxDurationText)
 	}
 	return d, nil
 }
@@ -133,11 +133,14 @@ func parseRounds(raw string) (int, error) {
 	return n, nil
 }
 
+// maxDurationText is maxDuration as users type it (24h), for error messages.
+var maxDurationText = strings.TrimSuffix(maxDuration.String(), "0m0s")
+
 var bareNumber = regexp.MustCompile(`^[+-]?[0-9]+(\.[0-9]+)?$`)
 
 const (
-	maxDuration = 24 * time.Hour
-	moodChoices = "kitten, short, classic, tiger, long, deep"
+	maxDuration   = 24 * time.Hour
+	presetChoices = "kitten, short, classic, tiger, long, deep"
 )
 
 // Field names the setting an error is about.
@@ -145,7 +148,7 @@ type Field string
 
 // The settings that can be invalid.
 const (
-	FieldMood   Field = "mood"
+	FieldPreset Field = "preset"
 	FieldFocus  Field = "focus"
 	FieldBreak  Field = "break"
 	FieldRounds Field = "rounds"

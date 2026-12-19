@@ -1,8 +1,11 @@
 package cli
 
 import (
+	"errors"
 	"strings"
 	"testing"
+
+	"github.com/sboy99/pomi/internal/config"
 )
 
 func TestStartPrintsResolvedPlan(t *testing.T) {
@@ -177,5 +180,19 @@ func TestStartAcceptsRepeatedUseOfTheSameFlagName(t *testing.T) {
 
 	if got.code != 0 || !strings.Contains(got.stdout, "focus: 40m\n") {
 		t.Errorf("got %+v, want exit 0 and focus: 40m", got)
+	}
+}
+
+func TestDescribeFieldErrorKeepsFieldErrorInChain(t *testing.T) {
+	_, err := config.Resolve(config.Raw{Focus: "25h"})
+
+	got := describeFieldError(err)
+
+	var fieldErr *config.FieldError
+	if !errors.As(got, &fieldErr) || fieldErr.Field != config.FieldFocus {
+		t.Errorf("err = %v, want a wrapped *FieldError for focus", got)
+	}
+	if !strings.Contains(got.Error(), "--pomo") {
+		t.Errorf("err = %q, want it to name --pomo", got)
 	}
 }

@@ -26,15 +26,15 @@ func TestResolvePicksPresetAndLetsExplicitValuesWin(t *testing.T) {
 		raw  Raw
 		want Settings
 	}{
-		{"tiger", Raw{Mood: "tiger"}, withDefaultCues(PresetLong, 4, 50*minute, 10*minute)},
-		{"kitten", Raw{Mood: "kitten"}, withDefaultCues(PresetShort, 4, 25*minute, 5*minute)},
-		{"short synonym", Raw{Mood: "short"}, withDefaultCues(PresetShort, 4, 25*minute, 5*minute)},
-		{"classic synonym", Raw{Mood: "classic"}, withDefaultCues(PresetShort, 4, 25*minute, 5*minute)},
-		{"long synonym", Raw{Mood: "long"}, withDefaultCues(PresetLong, 4, 50*minute, 10*minute)},
-		{"deep synonym", Raw{Mood: "deep"}, withDefaultCues(PresetLong, 4, 50*minute, 10*minute)},
-		{"mood is case-insensitive", Raw{Mood: "TiGeR"}, withDefaultCues(PresetLong, 4, 50*minute, 10*minute)},
-		{"explicit focus beats mood", Raw{Mood: "tiger", Focus: "40m"}, withDefaultCues(PresetLong, 4, 40*minute, 10*minute)},
-		{"explicit break beats mood", Raw{Mood: "tiger", Break: "8m"}, withDefaultCues(PresetLong, 4, 50*minute, 8*minute)},
+		{"tiger", Raw{Preset: "tiger"}, withDefaultCues(PresetLong, 4, 50*minute, 10*minute)},
+		{"kitten", Raw{Preset: "kitten"}, withDefaultCues(PresetShort, 4, 25*minute, 5*minute)},
+		{"short synonym", Raw{Preset: "short"}, withDefaultCues(PresetShort, 4, 25*minute, 5*minute)},
+		{"classic synonym", Raw{Preset: "classic"}, withDefaultCues(PresetShort, 4, 25*minute, 5*minute)},
+		{"long synonym", Raw{Preset: "long"}, withDefaultCues(PresetLong, 4, 50*minute, 10*minute)},
+		{"deep synonym", Raw{Preset: "deep"}, withDefaultCues(PresetLong, 4, 50*minute, 10*minute)},
+		{"mood is case-insensitive", Raw{Preset: "TiGeR"}, withDefaultCues(PresetLong, 4, 50*minute, 10*minute)},
+		{"explicit focus beats mood", Raw{Preset: "tiger", Focus: "40m"}, withDefaultCues(PresetLong, 4, 40*minute, 10*minute)},
+		{"explicit break beats mood", Raw{Preset: "tiger", Break: "8m"}, withDefaultCues(PresetLong, 4, 50*minute, 8*minute)},
 		{"focus and break without mood", Raw{Focus: "40m", Break: "8m"}, withDefaultCues(PresetShort, 4, 40*minute, 8*minute)},
 		{"compound duration", Raw{Focus: "1h30m"}, withDefaultCues(PresetShort, 4, 90*minute, 5*minute)},
 		{"rounds", Raw{Rounds: "7"}, withDefaultCues(PresetShort, 7, 25*minute, 5*minute)},
@@ -62,7 +62,7 @@ func TestResolveRejectsInvalidValuesNamingTheField(t *testing.T) {
 		wantField Field
 		wantText  string
 	}{
-		{"unknown mood lists choices", Raw{Mood: "lion"}, FieldMood, "kitten, short, classic, tiger, long, deep"},
+		{"unknown mood lists choices", Raw{Preset: "lion"}, FieldPreset, "kitten, short, classic, tiger, long, deep"},
 		{"bare focus number", Raw{Focus: "40"}, FieldFocus, "did you mean 40m?"},
 		{"bare break number", Raw{Break: "8"}, FieldBreak, "did you mean 8m?"},
 		{"malformed focus", Raw{Focus: "soon"}, FieldFocus, `"soon"`},

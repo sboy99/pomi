@@ -25,13 +25,18 @@ func Execute(args []string, stdout, stderr io.Writer, version string) int {
 	return 0
 }
 
+// commandNameArgs is how many leading arguments name the command itself; the
+// rest are the command's own flags.
+const commandNameArgs = 1
+
 func newRoot(stdout, stderr io.Writer, version string, args []string) *cobra.Command {
 	root := &cobra.Command{
 		Use:           "pomi",
 		Version:       version,
 		SilenceErrors: true,
 		SilenceUsage:  true,
-		Run:           func(cmd *cobra.Command, _ []string) { _ = cmd.Help() },
+		Args:          cobra.NoArgs,
+		RunE:          func(cmd *cobra.Command, _ []string) error { return writeRootHelp(cmd.OutOrStdout()) },
 	}
 	root.SetOut(stdout)
 	root.SetErr(stderr)
@@ -47,20 +52,20 @@ func newRoot(stdout, stderr io.Writer, version string, args []string) *cobra.Com
 
 func commandFor(spec commandSpec, args []string) *cobra.Command {
 	if spec.Name == "start" {
-		return startCommand(spec, args[min(1, len(args)):])
+		return startCommand(spec, args[min(commandNameArgs, len(args)):])
 	}
 	return stubCommand(spec)
 }
 
 func stubCommand(spec commandSpec) *cobra.Command {
 	return &cobra.Command{
-		Use:                spec.Name,
-		Aliases:            append([]string{spec.Cat}, spec.Aliases...),
-		Short:              spec.Short,
-		Args:               cobra.ArbitraryArgs,
-		FParseErrWhitelist: cobra.FParseErrWhitelist{UnknownFlags: true},
-		Run: func(cmd *cobra.Command, _ []string) {
-			fmt.Fprintf(cmd.OutOrStdout(), "pomi %s: not implemented yet\n", spec.Name)
+		Use:     spec.Name,
+		Aliases: append([]string{spec.Cat}, spec.Aliases...),
+		Short:   spec.Short,
+		Args:    cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			_, err := fmt.Fprintf(cmd.OutOrStdout(), "pomi %s: not implemented yet\n", spec.Name)
+			return err
 		},
 	}
 }
@@ -69,8 +74,10 @@ func versionCommand(version string) *cobra.Command {
 	return &cobra.Command{
 		Use:   "version",
 		Short: "Print the version",
-		Run: func(cmd *cobra.Command, _ []string) {
-			fmt.Fprintf(cmd.OutOrStdout(), "pomi %s\n", version)
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			_, err := fmt.Fprintf(cmd.OutOrStdout(), "pomi %s\n", version)
+			return err
 		},
 	}
 }

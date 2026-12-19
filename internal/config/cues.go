@@ -21,7 +21,7 @@ func parseWarningLead(raw string) (time.Duration, error) {
 		return 0, fieldErrorf(FieldWarningLead, "%q is not a duration like 30s or 1m (0 disables)", raw)
 	}
 	if d < 0 || d > maxDuration {
-		return 0, fieldErrorf(FieldWarningLead, "%q must be 0 or more and at most 24h", raw)
+		return 0, fieldErrorf(FieldWarningLead, "%q must be 0 or more and at most %s", raw, maxDurationText)
 	}
 	return d, nil
 }

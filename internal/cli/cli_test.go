@@ -98,8 +98,6 @@ func TestExecuteVersionCommandPrintsVersion(t *testing.T) {
 func TestExecuteLeavesLaterArgumentsUntouched(t *testing.T) {
 	for _, args := range [][]string{
 		{"start", "--mood", "TIGER"},
-		{"pause", "LOAF"},
-		{"status", "--FOCUS", "--40M"},
 	} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			got := run(args...)
@@ -175,5 +173,47 @@ func TestExecuteHelpListsCatAndPlainNamesSideBySide(t *testing.T) {
 		if !strings.Contains(got.stdout, line) {
 			t.Errorf("help missing %q in:\n%s", line, got.stdout)
 		}
+	}
+}
+
+func TestExecuteRejectsUnknownFlagsAndExtraArgsOnNonStartCommands(t *testing.T) {
+	tests := []struct {
+		args []string
+		want string
+	}{
+		{[]string{"pause", "--bogus"}, "unknown flag: --bogus"},
+		{[]string{"status", "--FOCUS", "--40M"}, "unknown flag"},
+		{[]string{"stop", "-x"}, "unknown shorthand flag"},
+		{[]string{"pause", "LOAF"}, "unknown command"},
+		{[]string{"skip", "extra"}, "unknown command"},
+		{[]string{"version", "--bogus"}, "unknown flag: --bogus"},
+		{[]string{"version", "extra"}, "unknown command"},
+	}
+	for _, tt := range tests {
+		t.Run(strings.Join(tt.args, " "), func(t *testing.T) {
+			got := run(tt.args...)
+
+			if got.code == 0 || got.stdout != "" {
+				t.Fatalf("code=%d stdout=%q, want non-zero and empty stdout", got.code, got.stdout)
+			}
+			if !strings.Contains(got.stderr, tt.want) {
+				t.Errorf("stderr = %q, want it to contain %q", got.stderr, tt.want)
+			}
+		})
+	}
+}
+
+func TestExecuteGivesNoHintForShortFlagLikeInput(t *testing.T) {
+	for _, arg := range []string{"-Q", "--q", "-x"} {
+		t.Run(arg, func(t *testing.T) {
+			got := run(arg)
+
+			if got.code == 0 || !strings.Contains(got.stderr, "unknown command") {
+				t.Errorf("got %+v, want non-zero and an unknown command error", got)
+			}
+			if strings.Contains(got.stderr, "Did you mean") {
+				t.Errorf("stderr = %q, want no hint", got.stderr)
+			}
+		})
 	}
 }

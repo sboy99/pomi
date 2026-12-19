@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/sboy99/pomi/internal/config"
 )
@@ -31,36 +32,51 @@ func runStart(cmd *cobra.Command, args []string) error {
 	if err := checkAliasConflict(startFlags, args); err != nil {
 		return err
 	}
-	settings, err := config.Resolve(rawFromFlags(cmd))
+	raw, err := rawFromFlags(cmd)
+	if err != nil {
+		return err
+	}
+	settings, err := config.Resolve(raw)
 	if err != nil {
 		return describeFieldError(err)
 	}
-	writePlan(cmd.OutOrStdout(), settings)
-	return nil
+	return writePlan(cmd.OutOrStdout(), settings)
 }
 
-func rawFromFlags(cmd *cobra.Command) config.Raw {
-	flags := cmd.Flags()
-	get := func(name string) string {
-		value, _ := flags.GetString(name)
-		return value
-	}
-	on := func(name string) bool {
-		value, _ := flags.GetBool(name)
-		return value
-	}
-	return config.Raw{
-		Mood:   get(flagFor(startFlags, config.FieldMood)),
+// flagReader reads flag values and remembers the first read error.
+type flagReader struct {
+	flags *pflag.FlagSet
+	err   error
+}
+
+func (r *flagReader) text(name string) string {
+	value, err := r.flags.GetString(name)
+	r.err = errors.Join(r.err, err)
+	return value
+}
+
+func (r *flagReader) on(name string) bool {
+	value, err := r.flags.GetBool(name)
+	r.err = errors.Join(r.err, err)
+	return value
+}
+
+func rawFromFlags(cmd *cobra.Command) (config.Raw, error) {
+	reader := &flagReader{flags: cmd.Flags()}
+	get, on := reader.text, reader.on
+	raw := config.Raw{
+		Preset: get(flagFor(startFlags, config.FieldPreset)),
 		Focus:  get(flagFor(startFlags, config.FieldFocus)),
 		Break:  get(flagFor(startFlags, config.FieldBreak)),
 		Rounds: get(flagFor(startFlags, config.FieldRounds)),
 
 		WarningLead: get(flagFor(startFlags, config.FieldWarningLead)),
-		NoPaws:      on(flagNoPaws),
-		Hush:        on(flagHush),
+		NoTicks:     on(flagNoTicks),
+		Mute:        on(flagMute),
 		NoNotify:    on(flagNoNotify),
 		Quiet:       on(flagQuiet),
 	}
+	return raw, reader.err
 }
 
 // describeFieldError prefixes a validation error with the flag it came from.
@@ -69,22 +85,26 @@ func describeFieldError(err error) error {
 	if !errors.As(err, &fieldErr) {
 		return err
 	}
-	return fmt.Errorf("--%s: %s", flagFor(startFlags, fieldErr.Field), fieldErr.Msg)
+	return fmt.Errorf("--%s: %w", flagFor(startFlags, fieldErr.Field), fieldErr)
 }
 
 // writePlan prints the resolved settings. It is a temporary stand-in until
 // start runs a real session.
-func writePlan(out io.Writer, settings config.Settings) {
-	fmt.Fprintln(out, "Pomi plan (temporary: no timer started)")
-	fmt.Fprintf(out, "mood: %s\n", moodName(settings.Preset))
-	fmt.Fprintf(out, "focus: %s\n", formatDuration(settings.FocusDuration))
-	fmt.Fprintf(out, "break: %s\n", formatDuration(settings.BreakDuration))
-	fmt.Fprintf(out, "rounds: %s\n", formatRounds(settings.Rounds))
-	fmt.Fprintf(out, "warning lead: %s\n", formatWarningLead(settings.WarningLead))
-	fmt.Fprintf(out, "sounds: %s\n", onOff(settings.Sounds))
-	fmt.Fprintf(out, "paw ticks: %s\n", onOff(settings.PawTicks))
-	fmt.Fprintf(out, "notifications: %s\n", onOff(settings.Notifications))
-	fmt.Fprintf(out, "quiet: %s\n", onOff(settings.Quiet))
+func writePlan(out io.Writer, settings config.Settings) error {
+	lines := []string{
+		"Pomi plan (temporary: no timer started)",
+		"mood: " + presetName(settings.Preset),
+		"focus: " + formatDuration(settings.FocusDuration),
+		"break: " + formatDuration(settings.BreakDuration),
+		"rounds: " + formatRounds(settings.Rounds),
+		"warning lead: " + formatWarningLead(settings.WarningLead),
+		"sounds: " + onOff(settings.Sounds),
+		"paw ticks: " + onOff(settings.PawTicks),
+		"notifications: " + onOff(settings.Notifications),
+		"quiet: " + onOff(settings.Quiet),
+	}
+	_, err := io.WriteString(out, strings.Join(lines, "\n")+"\n")
+	return err
 }
 
 func formatWarningLead(lead time.Duration) string {
@@ -101,7 +121,7 @@ func onOff(enabled bool) string {
 	return "off"
 }
 
-func moodName(preset config.Preset) string {
+func presetName(preset config.Preset) string {
 	if preset == config.PresetLong {
 		return "tiger"
 	}

@@ -1,11 +1,19 @@
 package cli
 
-const maxHintDistance = 2
+const (
+	maxHintDistance = 2
+	// minHintLength keeps one- and two-letter input from matching short
+	// aliases such as go by chance.
+	minHintLength = 3
+)
 
 // suggest returns the plain command name closest to input, if any name or
 // alias is within maxHintDistance edits.
 func suggest(input string) (string, bool) {
 	best, bestDistance := "", maxHintDistance+1
+	if len([]rune(input)) < minHintLength {
+		return "", false
+	}
 	for _, spec := range allSpecs() {
 		for _, name := range spec.allNames() {
 			if d := editDistance(input, name); d < bestDistance {

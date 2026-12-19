@@ -28,8 +28,8 @@ type flagSpec struct {
 
 // Canonical names of the boolean flags.
 const (
-	flagNoPaws   = "no-paws"
-	flagHush     = "hush"
+	flagNoTicks  = "no-paws"
+	flagMute     = "hush"
 	flagNoNotify = "no-notify"
 	flagQuiet    = "quiet"
 )
@@ -37,13 +37,13 @@ const (
 // startFlags is the table every start flag is built from. To add a flag or an
 // alias, add a row; registration and alias lookup both read this table.
 var startFlags = []flagSpec{
-	{Name: "mood", Field: config.FieldMood, Usage: "preset: kitten (25/5) or tiger (50/10)"},
+	{Name: "mood", Field: config.FieldPreset, Usage: "preset: kitten (25/5) or tiger (50/10)"},
 	{Name: "pomo", Aliases: []string{"focus", "work"}, Field: config.FieldFocus, Usage: "focus length, e.g. 25m"},
 	{Name: "doro", Aliases: []string{"break", "rest"}, Field: config.FieldBreak, Usage: "break length, e.g. 5m"},
 	{Name: "lives", Aliases: []string{"rounds"}, Field: config.FieldRounds, Usage: "number of rounds, 0 runs until stopped"},
 	{Name: "whiskers", Aliases: []string{"warn"}, Field: config.FieldWarningLead, Usage: "warning before a phase ends, e.g. 30s, 0 disables"},
-	{Name: flagNoPaws, Aliases: []string{"no-ticks"}, Kind: kindBool, Usage: "turn off paw ticks"},
-	{Name: flagHush, Aliases: []string{"mute", "silent"}, Kind: kindBool, Usage: "turn off sounds, keep notifications"},
+	{Name: flagNoTicks, Aliases: []string{"no-ticks"}, Kind: kindBool, Usage: "turn off paw ticks"},
+	{Name: flagMute, Aliases: []string{"mute", "silent"}, Kind: kindBool, Usage: "turn off sounds, keep notifications"},
 	{Name: flagNoNotify, Kind: kindBool, Usage: "turn off desktop notifications"},
 	{Name: flagQuiet, Aliases: []string{"background"}, Shorthands: "qb", Kind: kindBool, Usage: "run in the background"},
 }
