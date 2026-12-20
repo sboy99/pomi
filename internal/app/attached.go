@@ -31,6 +31,7 @@ type Attached struct {
 	spawner Ensurer
 	client  *ipc.Client
 	out     io.Writer
+	live    liveConfig
 }
 
 // NewAttached returns an Attached starter that spawns the daemon through
@@ -42,11 +43,11 @@ func NewAttached(spawner Ensurer, client *ipc.Client, out io.Writer) *Attached {
 // Start ensures the daemon runs and asks it to begin a session. When a session
 // is already running it reports that along with its status line. With
 // opts.Quiet it prints the background line and returns.
-func (a *Attached) Start(_ context.Context, settings machine.Settings, opts config.Options) error {
+func (a *Attached) Start(ctx context.Context, settings machine.Settings, opts config.Options) error {
 	if err := a.spawner.EnsureRunning(); err != nil {
 		return fmt.Errorf("start daemon: %w", err)
 	}
-	_, err := a.client.Start(settings, opts.Hush, opts.NoNotify)
+	started, err := a.client.Start(settings, opts.Hush, opts.NoNotify)
 	if errors.Is(err, machine.ErrAlreadyRunning) {
 		return a.reportAlreadyRunning()
 	}
@@ -57,8 +58,7 @@ func (a *Attached) Start(_ context.Context, settings machine.Settings, opts conf
 		_, err = fmt.Fprintln(a.out, msgBackground)
 		return err
 	}
-	// TODO(#87): run the live view attached to the daemon session.
-	return nil
+	return a.attach(ctx, settings, started)
 }
 
 func (a *Attached) reportAlreadyRunning() error {
