@@ -3,6 +3,7 @@ package ipc
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/sboy99/pomi/internal/machine"
 )
@@ -38,6 +39,16 @@ type Error struct {
 }
 
 func (e *Error) Error() string { return string(e.Code) + ": " + e.Message }
+
+// mappedError carries a message that already contains its machine error's
+// text, so it is not repeated.
+type mappedError struct {
+	message string
+	err     error
+}
+
+func (e *mappedError) Error() string { return e.message }
+func (e *mappedError) Unwrap() error { return e.err }
 
 // machineErrors is the single mapping between codes and machine errors.
 var machineErrors = []struct {
@@ -76,6 +87,9 @@ func ErrorFromCode(code Code, message string) error {
 		}
 		if message == "" || message == m.err.Error() {
 			return m.err
+		}
+		if strings.Contains(message, m.err.Error()) {
+			return &mappedError{message: message, err: m.err}
 		}
 		return fmt.Errorf("%w: %s", m.err, message)
 	}

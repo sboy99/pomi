@@ -1,6 +1,10 @@
 package ipc
 
-import "github.com/sboy99/pomi/internal/machine"
+import (
+	"errors"
+
+	"github.com/sboy99/pomi/internal/machine"
+)
 
 // Version is the protocol version carried in every request and response.
 const Version = 1
@@ -63,7 +67,17 @@ func OKResponse(state *machine.State) Response {
 
 // ErrorResponse returns a failure response describing err.
 func ErrorResponse(err error) Response {
-	return Response{Version: Version, Code: CodeOf(err), Error: err.Error()}
+	return Response{Version: Version, Code: CodeOf(err), Error: wireMessage(err)}
+}
+
+// wireMessage is the text sent for err: an *Error contributes only its
+// Message, because the code travels separately.
+func wireMessage(err error) string {
+	var ie *Error
+	if errors.As(err, &ie) && ie == err {
+		return ie.Message
+	}
+	return err.Error()
 }
 
 // Err returns the error a response reports, or nil when it succeeded.
