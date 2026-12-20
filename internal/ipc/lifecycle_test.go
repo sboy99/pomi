@@ -3,6 +3,7 @@ package ipc_test
 import (
 	"context"
 	"errors"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
@@ -69,12 +70,10 @@ func TestSilentClientHitsDeadlineAndOthersAreServed(t *testing.T) {
 		t.Fatalf("other client blocked by silent one: %v", err)
 	}
 
-	// The server drops the connection once its deadline passes: we see EOF,
-	// not our own (much later) read timeout.
+	// The server answers with a read error and closes once its deadline
+	// passes: we reach EOF, not our own (much later) read timeout.
 	_ = silent.SetReadDeadline(time.Now().Add(2 * time.Second))
-	_, err = silent.Read(make([]byte, 16))
-	var ne net.Error
-	if err == nil || (errors.As(err, &ne) && ne.Timeout()) {
+	if _, err := io.ReadAll(silent); err != nil {
 		t.Fatalf("silent connection not closed by server deadline: %v", err)
 	}
 }
@@ -173,5 +172,24 @@ func TestListenLeavesDirectoryAlone(t *testing.T) {
 	}
 	if _, err := os.Stat(path); err != nil {
 		t.Fatalf("directory removed: %v", err)
+	}
+}
+
+// slowHandler takes longer than the connection deadline to answer.
+type slowHandler struct{ delay time.Duration }
+
+func (s slowHandler) Handle(context.Context, ipc.Request) ipc.Response {
+	time.Sleep(s.delay)
+	return ipc.OKResponse(nil)
+}
+
+func TestSlowHandlerStillDeliversReply(t *testing.T) {
+	t.Cleanup(ipc.SetConnDeadline(200 * time.Millisecond))
+	path := startServer(t, slowHandler{delay: 350 * time.Millisecond})
+	c := ipc.NewClient(path)
+	c.Timeout = 3 * time.Second
+
+	if err := c.Ping(); err != nil {
+		t.Fatalf("reply lost after slow handler: %v", err)
 	}
 }

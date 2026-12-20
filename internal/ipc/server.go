@@ -112,28 +112,35 @@ func Serve(ctx context.Context, ln net.Listener, h Handler) error {
 
 func serveConn(ctx context.Context, conn net.Conn, h Handler) {
 	defer func() { _ = conn.Close() }()
-	if err := conn.SetDeadline(time.Now().Add(connDeadline)); err != nil {
+	if err := conn.SetReadDeadline(time.Now().Add(connDeadline)); err != nil {
 		return
 	}
 	resp := respond(ctx, conn, h)
+	// The handler may be slow; the reply gets its own full write window.
+	if err := conn.SetWriteDeadline(time.Now().Add(connDeadline)); err != nil {
+		return
+	}
 	_ = json.NewEncoder(conn).Encode(resp)
+}
+
+func codeResponse(code Code, format string, args ...any) Response {
+	return ErrorResponse(&Error{Code: code, Message: fmt.Sprintf(format, args...)})
 }
 
 func respond(ctx context.Context, conn net.Conn, h Handler) Response {
 	line, err := bufio.NewReader(conn).ReadBytes('\n')
 	if err != nil && len(line) == 0 {
-		return ErrorResponse(&Error{Code: CodeInvalid, Message: "read request: " + err.Error()})
+		return codeResponse(CodeInvalid, "read request: %v", err)
 	}
 	var req Request
 	if err := json.Unmarshal(line, &req); err != nil {
-		return ErrorResponse(&Error{Code: CodeInvalid, Message: "malformed request: " + err.Error()})
+		return codeResponse(CodeInvalid, "malformed request: %v", err)
 	}
 	if req.Version != Version {
-		return ErrorResponse(&Error{Code: CodeVersionMismatch,
-			Message: fmt.Sprintf("protocol version %d, want %d", req.Version, Version)})
+		return codeResponse(CodeVersionMismatch, "protocol version %d, want %d", req.Version, Version)
 	}
 	if !req.Action.IsValid() {
-		return ErrorResponse(&Error{Code: CodeInvalid, Message: fmt.Sprintf("unknown action %q", req.Action)})
+		return codeResponse(CodeInvalid, "unknown action %q", req.Action)
 	}
 	return h.Handle(ctx, req)
 }
