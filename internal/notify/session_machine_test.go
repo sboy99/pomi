@@ -61,7 +61,9 @@ func runSession(t *testing.T, cancelAfter int) []Notification {
 	if cancelAfter > 0 {
 		cancel()
 	}
-	<-done
+	if err := <-done; cancelAfter == 0 && err != nil {
+		t.Fatalf("Run: %v", err)
+	}
 	cancel()
 	b.Close()
 	return notifier.all()

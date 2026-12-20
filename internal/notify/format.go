@@ -8,8 +8,8 @@ import (
 // clockLayout formats a wall-clock time like "3:04 PM".
 const clockLayout = "3:04 PM"
 
-// halfMinute is added before dividing so remaining time rounds to the nearest minute.
-const halfMinute = 30 * time.Second
+// minuteRoundingOffset is added before dividing so remaining time rounds to the nearest minute.
+const minuteRoundingOffset = 30 * time.Second
 
 // formatLength renders a phase length as "45 sec", "25 min" or "1 h 30 min".
 func formatLength(d time.Duration) string {
@@ -36,7 +36,7 @@ func formatRemaining(d time.Duration) string {
 	if d < time.Minute {
 		return plural(int(d/time.Second), "second")
 	}
-	return plural(int((d+halfMinute)/time.Minute), "minute")
+	return plural(int((d+minuteRoundingOffset)/time.Minute), "minute")
 }
 
 // plural renders n of unit, adding "s" unless n is 1.
