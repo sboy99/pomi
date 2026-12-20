@@ -38,6 +38,8 @@ type Daemon struct {
 	mu      sync.Mutex
 	current *run
 	last    *machine.State
+	// menu, when set, listens to every session and keeps the daemon alive.
+	menu MenuBar
 
 	// shutdown closes when a shutdown request arrives.
 	shutdown     chan struct{}
@@ -124,6 +126,9 @@ func (d *Daemon) launch(settings machine.Settings, options config.Options) (r *r
 	extra := []bus.Listener[machine.Event]{rec}
 	if d.logger != nil {
 		extra = append(extra, d.logger)
+	}
+	if d.menu != nil {
+		extra = append(extra, d.menu)
 	}
 	session, err := d.factory(settings, options, extra...)
 	if err != nil {

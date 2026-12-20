@@ -12,9 +12,9 @@ import (
 	"github.com/sboy99/pomi/internal/ipc"
 )
 
-func noDaemon(context.Context) error { return nil }
+func noDaemon(context.Context, bool) error { return nil }
 
-func runDaemon(t *testing.T, remote cli.Remote, daemonRun func(context.Context) error, args ...string) (stdout, stderr string, code int) {
+func runDaemon(t *testing.T, remote cli.Remote, daemonRun func(context.Context, bool) error, args ...string) (stdout, stderr string, code int) {
 	t.Helper()
 	root := cli.NewRoot("dev", &fakeStarter{}, remote, daemonRun)
 	var out, errOut bytes.Buffer
@@ -27,7 +27,7 @@ func runDaemon(t *testing.T, remote cli.Remote, daemonRun func(context.Context) 
 func TestDaemonRunCallsInjectedFunction(t *testing.T) {
 	called := false
 
-	_, stderr, code := runDaemon(t, &fakeRemote{}, func(context.Context) error { called = true; return nil }, "daemon", "run")
+	_, stderr, code := runDaemon(t, &fakeRemote{}, func(context.Context, bool) error { called = true; return nil }, "daemon", "run")
 
 	if code != 0 || stderr != "" || !called {
 		t.Fatalf("code=%d stderr=%q called=%v", code, stderr, called)
@@ -35,7 +35,7 @@ func TestDaemonRunCallsInjectedFunction(t *testing.T) {
 }
 
 func TestDaemonRunPropagatesError(t *testing.T) {
-	_, stderr, code := runDaemon(t, &fakeRemote{}, func(context.Context) error { return errors.New("boom") }, "daemon", "run")
+	_, stderr, code := runDaemon(t, &fakeRemote{}, func(context.Context, bool) error { return errors.New("boom") }, "daemon", "run")
 
 	if code != 1 || stderr != "Pomi: boom\n" {
 		t.Fatalf("code=%d stderr=%q", code, stderr)
@@ -105,5 +105,29 @@ func TestForegroundFlagIsHidden(t *testing.T) {
 
 	if strings.Contains(stdout, "foreground") || !strings.Contains(stdout, "--quiet") {
 		t.Errorf("help:\n%s", stdout)
+	}
+}
+
+func TestDaemonRunNoMenubarFlag(t *testing.T) {
+	cases := []struct {
+		args []string
+		want bool
+	}{
+		{[]string{"daemon", "run"}, false},
+		{[]string{"daemon", "run", "--no-menubar"}, true},
+	}
+	for _, c := range cases {
+		var got bool
+		_, stderr, code := runDaemon(t, &fakeRemote{}, func(_ context.Context, noMenuBar bool) error { got = noMenuBar; return nil }, c.args...)
+		if code != 0 || got != c.want {
+			t.Errorf("%v: code=%d noMenuBar=%v stderr=%q", c.args, code, got, stderr)
+		}
+	}
+}
+
+func TestDaemonRunNoMenubarFlagIsHidden(t *testing.T) {
+	stdout, _, _ := runDaemon(t, &fakeRemote{}, noDaemon, "daemon", "run", "--help")
+	if strings.Contains(stdout, "no-menubar") {
+		t.Errorf("help shows hidden flag:\n%s", stdout)
 	}
 }
