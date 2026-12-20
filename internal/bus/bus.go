@@ -28,7 +28,8 @@ type Bus[T any] struct {
 	subs   []*subscription[T]
 	closed bool
 	opts   Options[T]
-	wg     sync.WaitGroup
+	wg     sync.WaitGroup // subscriber goroutines
+	pubs   sync.WaitGroup // in-flight Publish calls
 }
 
 // New returns a Bus with defaults applied to opts.
@@ -50,29 +51,48 @@ func (b *Bus[T]) Subscribe(l Listener[T]) {
 	b.subs = append(b.subs, newSubscription(l, b.opts.Buffer, &b.wg))
 }
 
-// Publish delivers e to every subscriber's inbox, waiting for room when an
-// inbox is full. It is a no-op after Close.
+// Publish delivers e to every subscriber's inbox. When an inbox is full, a
+// droppable event is dropped for that subscriber and any other event waits for
+// room. Sends happen outside the bus lock, so a slow subscriber never stalls
+// Subscribe or Close bookkeeping. It is a no-op after Close.
 func (b *Bus[T]) Publish(e T) {
-	b.mu.RLock()
-	defer b.mu.RUnlock()
-	if b.closed {
+	subs, ok := b.beginPublish()
+	if !ok {
 		return
 	}
-	for _, s := range b.subs {
-		s.enqueue(e)
+	defer b.pubs.Done()
+	droppable := b.opts.Droppable != nil && b.opts.Droppable(e)
+	for _, s := range subs {
+		s.enqueue(e, droppable)
 	}
 }
 
-// Close stops accepting events, then waits until every subscriber has been
-// delivered everything already queued. It is safe to call more than once.
+// beginPublish snapshots the subscriptions and registers an in-flight
+// publish, so Close cannot close inboxes until it finishes.
+func (b *Bus[T]) beginPublish() ([]*subscription[T], bool) {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	if b.closed {
+		return nil, false
+	}
+	b.pubs.Add(1)
+	return b.subs[:len(b.subs):len(b.subs)], true
+}
+
+// Close stops accepting events, waits for in-flight publishes, then waits
+// until every subscriber has been delivered everything already queued. It is
+// safe to call more than once.
 func (b *Bus[T]) Close() {
 	b.mu.Lock()
-	if !b.closed {
-		b.closed = true
-		for _, s := range b.subs {
+	first := !b.closed
+	b.closed = true
+	subs := b.subs
+	b.mu.Unlock()
+	if first {
+		b.pubs.Wait()
+		for _, s := range subs {
 			s.close()
 		}
 	}
-	b.mu.Unlock()
 	b.wg.Wait()
 }
