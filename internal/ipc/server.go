@@ -12,18 +12,32 @@ import (
 	"time"
 )
 
-const (
-	connDeadline = 5 * time.Second
-	socketMode   = 0o600
-)
+const socketMode = 0o600
+
+// connDeadline bounds one request/response exchange on a server connection.
+// It is a variable only so tests can shorten it.
+var connDeadline = 5 * time.Second
+
+// ErrAddressInUse means a live server already answers on the socket.
+var ErrAddressInUse = errors.New("address already in use")
 
 // Handler handles one request and returns its response.
 type Handler interface {
 	Handle(ctx context.Context, req Request) Response
 }
 
-// Listen binds a Unix socket at path with mode 0600.
+// Listen binds a Unix socket at path with mode 0600. A leftover socket file
+// that nobody answers on is removed; a live server yields ErrAddressInUse.
 func Listen(path string) (net.Listener, error) {
+	if _, err := os.Lstat(path); err == nil {
+		if err := NewClient(path).Ping(); errors.Is(err, ErrDaemonNotRunning) {
+			if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return nil, fmt.Errorf("remove stale socket: %w", err)
+			}
+		} else {
+			return nil, fmt.Errorf("%w: %s", ErrAddressInUse, path)
+		}
+	}
 	ln, err := net.Listen("unix", path)
 	if err != nil {
 		return nil, err
