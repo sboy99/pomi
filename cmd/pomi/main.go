@@ -4,13 +4,18 @@ package main
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"runtime"
+	"strings"
 
 	"github.com/sboy99/pomi/internal/app"
 	"github.com/sboy99/pomi/internal/cli"
+	"github.com/sboy99/pomi/internal/clock"
 	"github.com/sboy99/pomi/internal/daemon"
 	"github.com/sboy99/pomi/internal/ipc"
+	"github.com/sboy99/pomi/internal/machine"
+	"github.com/sboy99/pomi/internal/menubar"
 	"github.com/spf13/cobra"
 )
 
@@ -41,7 +46,7 @@ func attachedStarter(client *ipc.Client) *app.Attached {
 }
 
 // runDaemon serves the daemon until shutdown, idle timeout or ctx is cancelled.
-func runDaemon(ctx context.Context) error {
+func runDaemon(ctx context.Context, noMenuBar bool) error {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return fmt.Errorf("find home dir: %w", err)
@@ -52,5 +57,25 @@ func runDaemon(ctx context.Context) error {
 	}
 	defer func() { _ = logger.Close() }()
 	d := daemon.New(daemon.NewAppFactory(), logger, logger.Diagnostics(nil))
-	return d.Run(ctx, daemon.Options{SocketPath: ipc.SocketPath(), LockPath: ipc.LockPath()})
+	opts := daemon.Options{SocketPath: ipc.SocketPath(), LockPath: ipc.LockPath()}
+	if !noMenuBar && menubar.Available() {
+		opts.MenuBar = newMenuBar(logger.Diagnostics(nil))
+	}
+	return d.Run(ctx, opts)
+}
+
+// newMenuBar returns the menu bar factory for the daemon: the real menu bar,
+// warning in the last seconds of each phase as the default settings do.
+func newMenuBar(log daemon.EventLogger) func(menubar.Controller) daemon.MenuBar {
+	return func(c menubar.Controller) daemon.MenuBar {
+		return menubar.New(c, machine.DefaultSettings().Warn, clock.NewReal(), slog.New(slog.NewTextHandler(logWriter{log}, nil)))
+	}
+}
+
+// logWriter sends slog output to the daemon log.
+type logWriter struct{ log daemon.EventLogger }
+
+func (w logWriter) Write(p []byte) (int, error) {
+	w.log.Logf("%s", strings.TrimRight(string(p), "\n"))
+	return len(p), nil
 }

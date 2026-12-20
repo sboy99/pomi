@@ -12,7 +12,7 @@ import (
 
 // newDaemonCmd builds the hidden daemon command: run serves until shutdown,
 // shutdown asks the running daemon to exit.
-func newDaemonCmd(remote Remote, daemonRun func(context.Context) error) *cobra.Command {
+func newDaemonCmd(remote Remote, daemonRun func(ctx context.Context, noMenuBar bool) error) *cobra.Command {
 	daemon := &cobra.Command{
 		Use:    "daemon",
 		Short:  msgDaemonShort,
@@ -20,6 +20,7 @@ func newDaemonCmd(remote Remote, daemonRun func(context.Context) error) *cobra.C
 		Args:   cobra.NoArgs,
 		RunE:   func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
+	var noMenuBar bool
 	run := &cobra.Command{
 		Use:   "run",
 		Short: msgDaemonRunShort,
@@ -27,9 +28,11 @@ func newDaemonCmd(remote Remote, daemonRun func(context.Context) error) *cobra.C
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
-			return daemonRun(ctx)
+			return daemonRun(ctx, noMenuBar)
 		},
 	}
+	run.Flags().BoolVar(&noMenuBar, "no-menubar", false, "Run without the menu bar")
+	_ = run.Flags().MarkHidden("no-menubar")
 	shutdown := &cobra.Command{
 		Use:   "shutdown",
 		Short: msgDaemonStop,
