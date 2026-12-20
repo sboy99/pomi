@@ -18,3 +18,10 @@ Code uses the plain term. The cat term appears only in CLI aliases, flags and us
 | **Skip** | hop | Jumps to the next phase. |
 | **Status** | peek | A one-line report of phase, time left and round. |
 | **Stop** | | Ends the session early and shows the summary. |
+| **Plan** | | The ordered sequence of phases for a session, derived from focus length, break length and round count. Unbounded when rounds is 0. |
+| **Runner** | | The part of a session that moves through the plan phase by phase and reacts to pause, resume, skip and stop. |
+| **Event** | | A fact the runner announces: a phase starting, a cue firing, a pause, the session ending. Outputs react to events and never drive the runner. |
+| **Listener** | | Anything that receives events, such as sound, notifications, the terminal view or the menu bar. |
+| **State** | | A point-in-time snapshot of a session: phase, time left, round, paused or not. |
+| **Summary** | | The end-of-session report. A session ends either completed (the last break finished or was skipped) or stopped (ended early). |
+| **Clock** | | The session's source of time, so timing can be replaced in tests. |
