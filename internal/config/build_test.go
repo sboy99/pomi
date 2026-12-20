@@ -68,16 +68,25 @@ func TestBuildPassesOptionsThrough(t *testing.T) {
 }
 
 func TestBuildPassesQuietAndForegroundThrough(t *testing.T) {
-	_, o, err := Build(Flags{Mood: "kitten", Quiet: true, Foreground: true})
-	if err != nil {
-		t.Fatalf("Build: %v", err)
+	_, o, err := Build(Flags{Mood: "kitten", Quiet: true})
+	if err != nil || !o.Quiet {
+		t.Errorf("quiet: options = %+v, err = %v", o, err)
 	}
-	if !o.Quiet || !o.Foreground {
-		t.Errorf("options = %+v", o)
+	_, o, err = Build(Flags{Mood: "kitten", Foreground: true})
+	if err != nil || !o.Foreground {
+		t.Errorf("foreground: options = %+v, err = %v", o, err)
 	}
 	_, o, _ = Build(Flags{Mood: "kitten"})
 	if o.Quiet || o.Foreground {
 		t.Errorf("defaults should be off: %+v", o)
+	}
+}
+
+func TestBuildRejectsQuietWithForeground(t *testing.T) {
+	_, _, err := Build(Flags{Mood: "kitten", Quiet: true, Foreground: true})
+
+	if err == nil || !strings.Contains(err.Error(), "--quiet") || !strings.Contains(err.Error(), "--foreground") {
+		t.Fatalf("err = %v, want one naming --quiet and --foreground", err)
 	}
 }
 

@@ -45,8 +45,8 @@ func newStartCmd(starter Starter) *cobra.Command {
 	f.BoolVar(&flags.NoNotify, "no-notify", false, flagNoNotifyUsage)
 	f.BoolVarP(&flags.Quiet, "quiet", "q", false, flagQuietUsage)
 	// -b needs a flag of its own: pflag has no shorthand-only flags.
-	f.BoolVarP(&flags.Quiet, "background", "b", false, flagBackground)
-	f.BoolVar(&flags.Foreground, "foreground", false, flagForeground)
+	f.BoolVarP(&flags.Quiet, "background", "b", false, flagBackgroundUsage)
+	f.BoolVar(&flags.Foreground, "foreground", false, flagForegroundUsage)
 	_ = f.MarkHidden("background")
 	_ = f.MarkHidden("foreground")
 	return cmd

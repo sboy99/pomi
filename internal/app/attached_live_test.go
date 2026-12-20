@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -107,28 +108,76 @@ func TestAttachedQDetachesWithoutStoppingSession(t *testing.T) {
 	}
 }
 
-func TestAttachedDaemonLossPrintsMessageAndErrors(t *testing.T) {
-	gone := ipc.NewClient(filepath.Join(shortTempDir(t), "missing.sock"))
+func attachExpectingLoss(t *testing.T, client *ipc.Client) (string, *fakeTerm, error) {
+	t.Helper()
 	f := &fakeTerm{tty: true}
 	ticks := newManualTicks()
-	a, out := liveAttached(t, gone, "", f, ticks)
+	a, out := liveAttached(t, client, "", f, ticks)
 	pr, release := newBlockingReader()
-	defer release()
+	t.Cleanup(release)
 	a.live.in = pr
 
 	errc := make(chan error, 1)
 	go func() { errc <- a.attach(context.Background(), machine.DefaultSettings(), *runningState()) }()
 	ticks.ch <- time.Now()
-
 	err := <-errc
+	return out.String(), f, err
+}
+
+func TestAttachedDaemonLossReturnsUserFacingErrorOnce(t *testing.T) {
+	gone := ipc.NewClient(filepath.Join(shortTempDir(t), "missing.sock"))
+
+	out, f, err := attachExpectingLoss(t, gone)
+
 	if !errors.Is(err, ipc.ErrDaemonNotRunning) {
 		t.Fatalf("err = %v, want ErrDaemonNotRunning", err)
 	}
-	if !strings.Contains(out.String(), "Pomi went home unexpectedly") {
-		t.Fatalf("output lacks loss message: %q", out.String())
+	if err.Error() != "Pomi went home unexpectedly" {
+		t.Errorf("err text = %q", err.Error())
+	}
+	if strings.Contains(out, "went home") {
+		t.Errorf("loss message also printed to the view: %q", out)
 	}
 	if f.restored != 1 {
 		t.Fatalf("terminal restored %d times, want 1", f.restored)
+	}
+}
+
+func TestAttachedDaemonDroppingConnectionCountsAsLoss(t *testing.T) {
+	dir := shortTempDir(t)
+	path := filepath.Join(dir, "s.sock")
+	ln, err := net.Listen("unix", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			_ = conn.Close()
+		}
+	}()
+
+	_, _, gotErr := attachExpectingLoss(t, ipc.NewClient(path))
+
+	if gotErr == nil || gotErr.Error() != "Pomi went home unexpectedly" {
+		t.Fatalf("err = %v, want daemon loss", gotErr)
+	}
+}
+
+func TestWithTerminalReturnsACopyAndLeavesReceiverUntouched(t *testing.T) {
+	base := NewAttached(&fakeEnsurer{}, nil, &bytes.Buffer{})
+
+	configured := base.WithTerminal(os.Stdin, os.Stdout)
+
+	if configured == base || base.live.in != nil {
+		t.Fatalf("receiver was mutated: %+v", base.live)
+	}
+	if configured.live.in == nil {
+		t.Fatal("copy lacks terminal config")
 	}
 }
 

@@ -95,7 +95,7 @@ func TestAttachedAlreadyRunningPrintsMessageAndStatusLine(t *testing.T) {
 	if err != nil {
 		t.Fatalf("err = %v, want nil", err)
 	}
-	for _, want := range []string{"already purring", "focus", "12:34", "2/4"} {
+	for _, want := range []string{"already purring", "Pomi is hunting. 13 minutes left, pomo 2 of 4."} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output %q missing %q", out, want)
 		}
@@ -103,15 +103,23 @@ func TestAttachedAlreadyRunningPrintsMessageAndStatusLine(t *testing.T) {
 }
 
 func TestAttachedQuietPrintsBackgroundLineAndReturns(t *testing.T) {
-	d := &scriptedDaemon{start: ipc.OKResponse(runningState())}
+	started := runningState()
+	started.EndsAt = time.Date(2026, 1, 1, 14, 0, 0, 0, time.Local)
+	d := &scriptedDaemon{start: ipc.OKResponse(started)}
+	settings := machine.DefaultSettings()
+	settings.Preset = config.MoodKitten.Preset()
 
-	out, err := startAttached(t, d, &fakeEnsurer{}, config.Options{Quiet: true})
+	client := serveDaemon(t, d)
+	buf := &bytes.Buffer{}
+	err := NewAttached(&fakeEnsurer{}, client, buf).Start(context.Background(), settings, config.Options{Quiet: true})
+	out := buf.String()
 
 	if err != nil {
 		t.Fatalf("err = %v, want nil", err)
 	}
-	if !strings.Contains(out, "background") {
-		t.Errorf("output %q lacks the background line", out)
+	want := "Pomi is purring in the background (kitten, 4 lives, ends 15:05). Check on her with pomi peek.\n"
+	if out != want {
+		t.Errorf("output %q, want %q", out, want)
 	}
 }
 
@@ -170,7 +178,7 @@ func TestAttachedPausedStatusLineSaysPaused(t *testing.T) {
 
 	out, _ := startAttached(t, d, &fakeEnsurer{}, config.Options{})
 
-	if !strings.Contains(out, "paused") {
+	if !strings.Contains(out, "loafing") {
 		t.Errorf("output %q lacks paused", out)
 	}
 }
@@ -182,7 +190,7 @@ func TestAttachedStatusLineOmitsLifeTotalWhenUnbounded(t *testing.T) {
 
 	out, _ := startAttached(t, d, &fakeEnsurer{}, config.Options{})
 
-	if strings.Contains(out, "2/") || !strings.Contains(out, "life 2") {
+	if strings.Contains(out, "of ") || !strings.Contains(out, "pomo 2.") {
 		t.Errorf("output %q", out)
 	}
 }
