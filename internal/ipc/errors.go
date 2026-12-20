@@ -12,11 +12,11 @@ type Code string
 // Error codes.
 const (
 	CodeNotRunning      Code = "not_running"
+	CodeAlreadyRunning  Code = "already_running"
 	CodeAlreadyPaused   Code = "already_paused"
 	CodeNotPaused       Code = "not_paused"
-	CodeAlreadyRunning  Code = "already_running"
-	CodeInvalidSettings Code = "invalid_settings"
-	CodeBadRequest      Code = "bad_request"
+	CodeInvalid         Code = "invalid"
+	CodeVersionMismatch Code = "version_mismatch"
 	CodeInternal        Code = "internal"
 )
 
@@ -24,7 +24,7 @@ const (
 func (c Code) IsValid() bool {
 	switch c {
 	case CodeNotRunning, CodeAlreadyPaused, CodeNotPaused, CodeAlreadyRunning,
-		CodeInvalidSettings, CodeBadRequest, CodeInternal:
+		CodeInvalid, CodeVersionMismatch, CodeInternal:
 		return true
 	}
 	return false
@@ -47,7 +47,7 @@ var machineErrors = []struct {
 	{CodeAlreadyPaused, machine.ErrAlreadyPaused},
 	{CodeNotPaused, machine.ErrNotPaused},
 	{CodeAlreadyRunning, machine.ErrAlreadyRunning},
-	{CodeInvalidSettings, machine.ErrInvalidSettings},
+	{CodeInvalid, machine.ErrInvalidSettings},
 }
 
 // CodeOf returns the wire code for err: the mapped code for a machine error,

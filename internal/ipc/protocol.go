@@ -10,17 +10,20 @@ type Action string
 
 // Actions.
 const (
-	ActionPause  Action = "pause"
-	ActionResume Action = "resume"
-	ActionSkip   Action = "skip"
-	ActionStop   Action = "stop"
-	ActionState  Action = "state"
+	ActionPing     Action = "ping"
+	ActionStart    Action = "start"
+	ActionPause    Action = "pause"
+	ActionResume   Action = "resume"
+	ActionSkip     Action = "skip"
+	ActionStop     Action = "stop"
+	ActionStatus   Action = "status"
+	ActionShutdown Action = "shutdown"
 )
 
 // IsValid reports whether a is a known action.
 func (a Action) IsValid() bool {
 	switch a {
-	case ActionPause, ActionResume, ActionSkip, ActionStop, ActionState:
+	case ActionPing, ActionStart, ActionPause, ActionResume, ActionSkip, ActionStop, ActionStatus, ActionShutdown:
 		return true
 	}
 	return false
@@ -30,33 +33,43 @@ func (a Action) IsValid() bool {
 type Request struct {
 	Version int    `json:"v"`
 	Action  Action `json:"action"`
+	// Settings, Hush and NoNotify are only used by ActionStart.
+	Settings *machine.Settings `json:"settings,omitempty"`
+	Hush     bool              `json:"hush,omitempty"`
+	NoNotify bool              `json:"no_notify,omitempty"`
 }
 
 // NewRequest returns a current-version request for a.
 func NewRequest(a Action) Request { return Request{Version: Version, Action: a} }
 
+// NewStartRequest returns a current-version start request.
+func NewStartRequest(s machine.Settings, hush, noNotify bool) Request {
+	return Request{Version: Version, Action: ActionStart, Settings: &s, Hush: hush, NoNotify: noNotify}
+}
+
 // Response is the daemon's reply to one Request.
 type Response struct {
 	Version int            `json:"v"`
 	OK      bool           `json:"ok"`
+	Code    Code           `json:"code,omitempty"`
+	Error   string         `json:"error,omitempty"`
 	State   *machine.State `json:"state,omitempty"`
-	Error   *Error         `json:"error,omitempty"`
 }
 
-// OKResponse returns a success response, optionally carrying state.
+// OKResponse returns a success response, carrying state for every action except ping and shutdown, which pass nil.
 func OKResponse(state *machine.State) Response {
 	return Response{Version: Version, OK: true, State: state}
 }
 
 // ErrorResponse returns a failure response describing err.
 func ErrorResponse(err error) Response {
-	return Response{Version: Version, Error: &Error{Code: CodeOf(err), Message: err.Error()}}
+	return Response{Version: Version, Code: CodeOf(err), Error: err.Error()}
 }
 
 // Err returns the error a response reports, or nil when it succeeded.
 func (r Response) Err() error {
-	if r.OK || r.Error == nil {
+	if r.OK {
 		return nil
 	}
-	return ErrorFromCode(r.Error.Code, r.Error.Message)
+	return ErrorFromCode(r.Code, r.Error)
 }

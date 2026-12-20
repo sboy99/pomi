@@ -14,11 +14,14 @@ func TestActionIsValid(t *testing.T) {
 		in   ipc.Action
 		want bool
 	}{
+		{"ping", ipc.ActionPing, true},
+		{"start", ipc.ActionStart, true},
 		{"pause", ipc.ActionPause, true},
 		{"resume", ipc.ActionResume, true},
 		{"skip", ipc.ActionSkip, true},
 		{"stop", ipc.ActionStop, true},
-		{"state", ipc.ActionState, true},
+		{"status", ipc.ActionStatus, true},
+		{"shutdown", ipc.ActionShutdown, true},
 		{"empty", "", false},
 		{"unknown", "explode", false},
 	}
@@ -41,8 +44,10 @@ func TestCodeIsValid(t *testing.T) {
 		{"already paused", ipc.CodeAlreadyPaused, true},
 		{"not paused", ipc.CodeNotPaused, true},
 		{"already running", ipc.CodeAlreadyRunning, true},
-		{"invalid settings", ipc.CodeInvalidSettings, true},
-		{"bad request", ipc.CodeBadRequest, true},
+		{"invalid", ipc.CodeInvalid, true},
+		{"version mismatch", ipc.CodeVersionMismatch, true},
+		{"old invalid_settings", "invalid_settings", false},
+		{"old bad_request", "bad_request", false},
 		{"internal", ipc.CodeInternal, true},
 		{"empty", "", false},
 		{"unknown", "nope", false},
@@ -76,7 +81,7 @@ func TestResponseJSONRoundTrip(t *testing.T) {
 	if err := json.Unmarshal(data, &out); err != nil {
 		t.Fatal(err)
 	}
-	if out.Version != ipc.Version || out.OK || out.Error == nil || out.Error.Code != ipc.CodeNotPaused {
+	if out.Version != ipc.Version || out.OK || out.Code != ipc.CodeNotPaused || out.Error == "" {
 		t.Fatalf("round trip = %+v", out)
 	}
 	if err := out.Err(); err != machine.ErrNotPaused {
@@ -96,5 +101,34 @@ func TestOKResponseCarriesState(t *testing.T) {
 	}
 	if !out.OK || out.Err() != nil || out.State == nil || out.State.Life != 2 || out.State.Status != machine.StatusRunning {
 		t.Fatalf("round trip = %+v", out)
+	}
+}
+
+func TestErrorResponseJSONIsFlat(t *testing.T) {
+	data, err := json.Marshal(ipc.ErrorResponse(machine.ErrNotRunning))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"v":1,"ok":false,"code":"not_running","error":"machine not running"}`
+	if string(data) != want {
+		t.Fatalf("JSON = %s, want %s", data, want)
+	}
+}
+
+func TestStartRequestCarriesSettingsAndFlags(t *testing.T) {
+	in := ipc.NewStartRequest(machine.DefaultSettings(), true, true)
+	data, err := json.Marshal(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out ipc.Request
+	if err := json.Unmarshal(data, &out); err != nil {
+		t.Fatal(err)
+	}
+	if out.Action != ipc.ActionStart || out.Settings == nil || !out.Hush || !out.NoNotify {
+		t.Fatalf("round trip = %+v", out)
+	}
+	if *out.Settings != machine.DefaultSettings() {
+		t.Fatalf("settings = %+v", *out.Settings)
 	}
 }

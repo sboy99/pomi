@@ -17,7 +17,7 @@ var mapped = []struct {
 	{ipc.CodeAlreadyPaused, machine.ErrAlreadyPaused},
 	{ipc.CodeNotPaused, machine.ErrNotPaused},
 	{ipc.CodeAlreadyRunning, machine.ErrAlreadyRunning},
-	{ipc.CodeInvalidSettings, machine.ErrInvalidSettings},
+	{ipc.CodeInvalid, machine.ErrInvalidSettings},
 }
 
 func TestCodeOfMachineErrors(t *testing.T) {
@@ -49,7 +49,7 @@ func TestOtherCodesBecomeIPCError(t *testing.T) {
 		name string
 		code ipc.Code
 	}{
-		{"bad request", ipc.CodeBadRequest},
+		{"version mismatch", ipc.CodeVersionMismatch},
 		{"internal", ipc.CodeInternal},
 		{"unknown", "from_the_future"},
 	}
