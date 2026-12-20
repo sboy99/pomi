@@ -21,11 +21,11 @@ func NewMessenger(notifier Notifier, opts MessengerOptions) *Messenger {
 
 // OnEvent shows the notification for e, if any. It never plays sound.
 func (m *Messenger) OnEvent(e machine.Event) {
-	n, ok := messageFor(e)
-	if !ok {
-		return
+	n, ok, err := messageFor(e)
+	if err == nil && ok {
+		err = m.notifier.Notify(n)
 	}
-	if err := m.notifier.Notify(n); err != nil && m.onError != nil {
+	if err != nil && m.onError != nil {
 		m.onError(err)
 	}
 }

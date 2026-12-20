@@ -1,6 +1,7 @@
 package notify
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -42,9 +43,9 @@ func TestMessageForPhaseStart(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, ok := messageFor(tt.ev)
-			if !ok || got != tt.want {
-				t.Fatalf("got %+v, %v; want %+v", got, ok, tt.want)
+			got, ok, err := messageFor(tt.ev)
+			if err != nil || !ok || got != tt.want {
+				t.Fatalf("got %+v, %v, %v; want %+v", got, ok, err, tt.want)
 			}
 		})
 	}
@@ -54,12 +55,12 @@ func TestMessageForIgnoresOtherEvents(t *testing.T) {
 	for _, k := range []machine.EventKind{
 		machine.EventPaused, machine.EventResumed, machine.EventSkipped, machine.EventSecondPassed,
 	} {
-		if _, ok := messageFor(machine.Event{Kind: k}); ok {
+		if _, ok, _ := messageFor(machine.Event{Kind: k}); ok {
 			t.Errorf("%s produced a notification", k)
 		}
 	}
 	for _, c := range []machine.CueKind{machine.CueStart, machine.CueTick, machine.CueCountdown, machine.CueEnd} {
-		if _, ok := messageFor(machine.Event{Kind: machine.EventCueFired, Cue: c}); ok {
+		if _, ok, _ := messageFor(machine.Event{Kind: machine.EventCueFired, Cue: c}); ok {
 			t.Errorf("cue %s produced a notification", c)
 		}
 	}
@@ -112,9 +113,9 @@ func TestMessageForWarn(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, ok := messageFor(tt.ev)
-			if !ok || got != tt.want {
-				t.Fatalf("got %+v, %v; want %+v", got, ok, tt.want)
+			got, ok, err := messageFor(tt.ev)
+			if err != nil || !ok || got != tt.want {
+				t.Fatalf("got %+v, %v, %v; want %+v", got, ok, err, tt.want)
 			}
 		})
 	}
@@ -162,10 +163,32 @@ func TestMessageForSessionEnded(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, ok := messageFor(tt.ev)
-			if !ok || got != tt.want {
-				t.Fatalf("got %+v, %v; want %+v", got, ok, tt.want)
+			got, ok, err := messageFor(tt.ev)
+			if err != nil || !ok || got != tt.want {
+				t.Fatalf("got %+v, %v, %v; want %+v", got, ok, err, tt.want)
 			}
 		})
+	}
+}
+
+func TestMessageForReportsUnknownPhase(t *testing.T) {
+	bogus := machine.PhaseKind("bogus")
+	events := []machine.Event{
+		phaseEvent(bogus, time.Minute, 1, 1, time.Time{}),
+		{Kind: machine.EventCueFired, Cue: machine.CueWarn, State: machine.State{Phase: machine.Phase{Kind: bogus}}},
+	}
+	for _, ev := range events {
+		if _, ok, err := messageFor(ev); ok || !errors.Is(err, errUnknownPhase) {
+			t.Errorf("%s: ok=%v err=%v; want errUnknownPhase", ev.Kind, ok, err)
+		}
+	}
+}
+
+func TestMessengerReportsUnknownPhase(t *testing.T) {
+	var got error
+	m := NewMessenger(&recordingNotifier{}, MessengerOptions{OnError: func(err error) { got = err }})
+	m.OnEvent(phaseEvent(machine.PhaseKind("bogus"), time.Minute, 1, 1, time.Time{}))
+	if !errors.Is(got, errUnknownPhase) {
+		t.Fatalf("OnError got %v", got)
 	}
 }
