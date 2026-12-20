@@ -52,7 +52,12 @@ func serveDaemon(t *testing.T, d *scriptedDaemon) *ipc.Client {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- ipc.Serve(ctx, ln, d) }()
-	t.Cleanup(func() { cancel(); <-done })
+	t.Cleanup(func() {
+		cancel()
+		if err := <-done; err != nil {
+			t.Errorf("Serve: %v", err)
+		}
+	})
 	d.seen = make(chan ipc.Action, 8)
 	return ipc.NewClient(path)
 }
