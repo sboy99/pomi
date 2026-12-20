@@ -34,6 +34,11 @@ const (
 	msgAlreadyLoafing = "Pomi is already loafing."
 	msgNotLoafing     = "Pomi isn't loafing."
 
+	msgDaemonShort    = "Run or stop the background daemon"
+	msgDaemonRunShort = "Run the daemon in the foreground"
+	msgDaemonStop     = "Stop the background daemon"
+	msgDaemonGone     = "Pomi has left the menu bar.\n"
+
 	msgDidYouMean     = "Did you mean pomi %s?"
 	msgUnknownCommand = "unknown command %q"
 
@@ -47,4 +52,7 @@ const (
 	flagNoPawsUsage   = "silence the countdown ticks"
 	flagHushUsage     = "silence sound"
 	flagNoNotifyUsage = "disable notifications"
+	flagQuietUsage    = "start in the background and return (also --background, -b)"
+	flagBackground    = "same as --quiet"
+	flagForeground    = "run the session in this process, without the daemon"
 )
