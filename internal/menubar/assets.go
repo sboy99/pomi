@@ -2,9 +2,6 @@ package menubar
 
 import "embed"
 
-// appIconHeight is the pixel height of the embedded app icon.
-const appIconHeight = 256
-
 //go:embed assets/*.png
 var assetFiles embed.FS
 
