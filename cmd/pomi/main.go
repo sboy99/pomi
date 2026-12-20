@@ -19,5 +19,5 @@ type stubStarter struct{}
 func (stubStarter) Start(context.Context, machine.Settings, config.Options) error { return nil }
 
 func main() {
-	os.Exit(cli.Run(cli.NewRoot(version, stubStarter{})))
+	os.Exit(cli.Run(cli.NewRoot(version, stubStarter{}), os.Args[1:]))
 }
