@@ -30,6 +30,12 @@ type Options struct {
 	NoNotify   bool
 	Quiet      bool
 	Foreground bool
+	// Sound, if set, is checked before each sound; off means silence. Nil
+	// means always on. The daemon owns it so the menu can flip it mid-session.
+	Sound Switch
+	// Notifications, if set, is checked before each notification; off means
+	// none. Nil means always on.
+	Notifications Switch
 }
 
 // Build turns raw flags into validated machine settings plus listener
