@@ -17,20 +17,13 @@ func newStatusCmds(remote Remote) []*cobra.Command {
 
 // newQueryCmd builds a command that fetches a state and prints line(state).
 func newQueryCmd(use string, aliases []string, short string, fetch func() (machine.State, error), line func(machine.State) string) *cobra.Command {
-	return &cobra.Command{
-		Use:     use,
-		Aliases: aliases,
-		Short:   short,
-		Args:    cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			state, err := fetch()
-			if err != nil {
-				return friendlyError(err)
-			}
-			_, err = fmt.Fprint(cmd.OutOrStdout(), line(state))
-			return err
-		},
-	}
+	return newLineCmd(use, aliases, short, func() (string, error) {
+		state, err := fetch()
+		if err != nil {
+			return "", err
+		}
+		return line(state), nil
+	})
 }
 
 // goodbyeLine words the end of a stopped session with its finished pomos, or

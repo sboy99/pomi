@@ -35,29 +35,33 @@ var controlSpecs = []controlSpec{
 	{"skip", []string{"hop", "next"}, msgSkipShort, Remote.Skip, skippedLine},
 }
 
-func newControlCmds(remote Remote) []*cobra.Command {
-	cmds := make([]*cobra.Command, 0, len(controlSpecs))
-	for _, spec := range controlSpecs {
-		cmds = append(cmds, newControlCmd(remote, spec))
-	}
-	return cmds
+func newControlCmd(remote Remote, spec controlSpec) *cobra.Command {
+	return newLineCmd(spec.use, spec.aliases, spec.short, func() (string, error) {
+		if err := spec.act(remote); err != nil {
+			return "", err
+		}
+		state, err := remote.State()
+		if err != nil {
+			return "", err
+		}
+		return spec.success(state), nil
+	})
 }
 
-func newControlCmd(remote Remote, spec controlSpec) *cobra.Command {
+// newLineCmd builds a no-argument command that prints the line produced by
+// run, mapping its errors to Pomi's wording.
+func newLineCmd(use string, aliases []string, short string, run func() (string, error)) *cobra.Command {
 	return &cobra.Command{
-		Use:     spec.use,
-		Aliases: spec.aliases,
-		Short:   spec.short,
+		Use:     use,
+		Aliases: aliases,
+		Short:   short,
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if err := spec.act(remote); err != nil {
-				return friendlyError(err)
-			}
-			state, err := remote.State()
+			line, err := run()
 			if err != nil {
 				return friendlyError(err)
 			}
-			_, err = fmt.Fprint(cmd.OutOrStdout(), spec.success(state))
+			_, err = fmt.Fprint(cmd.OutOrStdout(), line)
 			return err
 		},
 	}
@@ -99,7 +103,7 @@ func skippedLine(s machine.State) string {
 		return msgSkippedEnd
 	case s.Phase.Kind == machine.PhaseBreak:
 		return fmt.Sprintf(msgSkippedBreak, wording.FormatRemaining(s.Phase.Length))
-	case s.Lives == 0:
+	case wording.OpenEnded(s.Lives):
 		return fmt.Sprintf(msgSkippedFocusOpen, s.Life, wording.FormatRemaining(s.Phase.Length))
 	}
 	return fmt.Sprintf(msgSkippedFocus, s.Life, s.Lives, wording.FormatRemaining(s.Phase.Length))

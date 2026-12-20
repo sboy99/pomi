@@ -76,7 +76,7 @@ func (a *Attached) reportAlreadyRunning() error {
 // backgroundLine words the quiet start: mood, lives and when the session ends.
 func backgroundLine(settings machine.Settings, started machine.State) string {
 	mood := config.DisplayName(settings.Preset)
-	if settings.Lives == 0 {
+	if wording.OpenEnded(settings.Lives) {
 		return fmt.Sprintf(msgBackgroundOpen, mood)
 	}
 	end := sessionEnd(settings, started).Format("15:04")

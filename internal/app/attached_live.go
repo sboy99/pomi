@@ -74,18 +74,18 @@ func (c liveConfig) terminalOrPlain() terminal {
 	return c.term
 }
 
-func (c liveConfig) input() io.Reader {
+func (c liveConfig) inputOrEmpty() io.Reader {
 	if c.in == nil {
 		return strings.NewReader("")
 	}
 	return c.in
 }
 
-// detachController drives the daemon from the keys, but treats stop as a
+// detachOnStop drives the daemon from the keys, but treats stop as a
 // detach: the session keeps running on the daemon.
-type detachController struct{ *ipc.Client }
+type detachOnStop struct{ *ipc.Client }
 
-func (d detachController) Stop() (machine.State, error) { return d.State() }
+func (d detachOnStop) Stop() (machine.State, error) { return d.State() }
 
 // attach renders the daemon session from polled state until it is done, q
 // detaches, ctx is cancelled or the daemon goes away. Detaching and
@@ -104,7 +104,7 @@ func (a *Attached) attach(ctx context.Context, settings machine.Settings, first 
 		detached := make(chan struct{})
 		go func() {
 			defer close(detached)
-			_ = view.NewKeys(detachController{a.client}, a.live.input()).Listen(ctx)
+			_ = view.NewKeys(detachOnStop{a.client}, a.live.inputOrEmpty()).Listen(ctx)
 		}()
 		err := a.poll(ctx, v, first, detached)
 		cancel()

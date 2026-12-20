@@ -29,7 +29,7 @@ func StatusLine(s machine.State) string {
 		return msgStatusIdle
 	case s.Phase.Kind == machine.PhaseBreak:
 		return fmt.Sprintf(msgStatusBreak, FormatRemaining(s.Remaining), s.Life)
-	case s.Lives == 0:
+	case OpenEnded(s.Lives):
 		return fmt.Sprintf(msgStatusFocusOpen, FormatRemaining(s.Remaining), s.Life)
 	}
 	return fmt.Sprintf(msgStatusFocus, FormatRemaining(s.Remaining), s.Life, s.Lives)
@@ -50,3 +50,6 @@ func Plural(n int, unit string) string {
 	}
 	return fmt.Sprintf("%d %ss", n, unit)
 }
+
+// OpenEnded reports whether a session with this many lives runs until stopped.
+func OpenEnded(lives int) bool { return lives == 0 }
