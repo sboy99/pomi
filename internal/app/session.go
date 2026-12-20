@@ -44,9 +44,9 @@ func newSession(
 	if err != nil {
 		return nil, err
 	}
-	b.Subscribe(sound.NewBell(player, sound.BellOptions{Hush: options.Hush}))
+	b.Subscribe(sound.NewBell(player, sound.BellOptions{Hush: options.Hush, Switch: options.Sound}))
 	if !options.NoNotify {
-		b.Subscribe(notify.NewMessenger(notifier, notify.MessengerOptions{}))
+		b.Subscribe(notify.NewMessenger(notifier, notify.MessengerOptions{Switch: options.Notifications}))
 	}
 	for _, l := range extra {
 		b.Subscribe(l)

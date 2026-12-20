@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sboy99/pomi/internal/config"
 	"github.com/sboy99/pomi/internal/machine"
 )
 
@@ -76,5 +77,22 @@ func TestMessengerNotifiesOnSessionEnded(t *testing.T) {
 	want := Notification{"Session done", "All 2 lives done. Nice hunting!"}
 	if len(rec.got) != 1 || rec.got[0] != want {
 		t.Fatalf("got %+v", rec.got)
+	}
+}
+
+func TestMessengerSwitchOffShowsNothing(t *testing.T) {
+	rec := &recordingNotifier{}
+	sw := config.NewSwitch(false)
+	m := NewMessenger(rec, MessengerOptions{Switch: sw})
+	e := phaseEvent(machine.PhaseBreak, 5*time.Minute, 1, 2, time.Date(2026, 1, 2, 13, 4, 0, 0, time.UTC))
+
+	m.OnEvent(e)
+	if len(rec.got) != 0 {
+		t.Fatalf("notified %+v with the switch off", rec.got)
+	}
+	sw.Set(true)
+	m.OnEvent(e)
+	if len(rec.got) != 1 {
+		t.Errorf("got %d notifications after turning the switch on, want 1", len(rec.got))
 	}
 }
