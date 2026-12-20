@@ -40,8 +40,13 @@ func newStartCmd(starter Starter) *cobra.Command {
 	f.StringVar(&flags.Doro, "doro", "", withAliases(flagDoroUsage, "doro"))
 	f.IntVarP(&flags.Lives, "lives", "l", defaultLives, withAliases(flagLivesUsage, "lives"))
 	f.DurationVar(&flags.Whiskers, "whiskers", defaultWhiskers, withAliases(flagWhiskersUsage, "whiskers"))
-	f.BoolVar(&flags.NoPaws, "no-paws", false, withAliases(flagNoPawsUsage, "no-paws"))
 	f.BoolVar(&flags.Hush, "hush", false, withAliases(flagHushUsage, "hush"))
 	f.BoolVar(&flags.NoNotify, "no-notify", false, flagNoNotifyUsage)
+	f.BoolVarP(&flags.Quiet, "quiet", "q", false, flagQuietUsage)
+	// -b needs a flag of its own: pflag has no shorthand-only flags.
+	f.BoolVarP(&flags.Quiet, "background", "b", false, flagBackgroundUsage)
+	f.BoolVar(&flags.Foreground, "foreground", false, flagForegroundUsage)
+	_ = f.MarkHidden("background")
+	_ = f.MarkHidden("foreground")
 	return cmd
 }

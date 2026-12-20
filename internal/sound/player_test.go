@@ -27,7 +27,7 @@ func (r *fakeRunner) Start(name string, args ...string) error {
 func TestBeepPlayerWritesBell(t *testing.T) {
 	var out bytes.Buffer
 
-	err := beepPlayer{w: &out}.Play(Paw)
+	err := beepPlayer{w: &out}.Play(Ping)
 
 	if err != nil || out.String() != "\a" {
 		t.Errorf("Play() wrote %q, err %v; want %q", out.String(), err, "\a")

@@ -8,30 +8,36 @@ import (
 	"github.com/sboy99/pomi/internal/machine"
 )
 
-const defaultTicks = 10 * time.Second
+var errQuietForeground = errors.New("--quiet cannot be combined with --foreground: a foreground session has no background to return to")
 
 // Flags holds the raw values the user typed, before defaults. An empty Pomo
 // or Doro means "take the length from the mood".
 type Flags struct {
-	Mood     string
-	Pomo     string
-	Doro     string
-	Lives    int
-	Whiskers time.Duration
-	NoPaws   bool
-	Hush     bool
-	NoNotify bool
+	Mood       string
+	Pomo       string
+	Doro       string
+	Lives      int
+	Whiskers   time.Duration
+	Hush       bool
+	NoNotify   bool
+	Quiet      bool
+	Foreground bool
 }
 
 // Options holds the non-machine settings that listeners honour.
 type Options struct {
-	Hush     bool
-	NoNotify bool
+	Hush       bool
+	NoNotify   bool
+	Quiet      bool
+	Foreground bool
 }
 
 // Build turns raw flags into validated machine settings plus listener
 // options. Every error names the flag as the user typed it.
 func Build(f Flags) (machine.Settings, Options, error) {
+	if f.Quiet && f.Foreground {
+		return machine.Settings{}, Options{}, errQuietForeground
+	}
 	s, err := settingsFromMood(f.Mood)
 	if err != nil {
 		return machine.Settings{}, Options{}, err
@@ -41,11 +47,10 @@ func Build(f Flags) (machine.Settings, Options, error) {
 	}
 	s = applyLives(s, f.Lives)
 	s = applyWhiskers(s, f.Whiskers)
-	s = applyTicks(s, f.NoPaws)
 	if err := validate(s); err != nil {
 		return machine.Settings{}, Options{}, err
 	}
-	return s, Options{Hush: f.Hush, NoNotify: f.NoNotify}, nil
+	return s, Options{Hush: f.Hush, NoNotify: f.NoNotify, Quiet: f.Quiet, Foreground: f.Foreground}, nil
 }
 
 func settingsFromMood(name string) (machine.Settings, error) {
@@ -96,14 +101,6 @@ func applyWhiskers(s machine.Settings, warn time.Duration) machine.Settings {
 	return s
 }
 
-func applyTicks(s machine.Settings, noPaws bool) machine.Settings {
-	s.Ticks = defaultTicks
-	if noPaws {
-		s.Ticks = 0
-	}
-	return s
-}
-
 // validate runs Settings.Validate and rewrites the field name in its error
 // to the flag that controls it.
 func validate(s machine.Settings) error {
@@ -124,7 +121,7 @@ func validateErr(err error) error {
 func flagForField(field string) (string, bool) {
 	flag, ok := map[string]string{
 		"focus": "--pomo", "break": "--doro", "lives": "--lives",
-		"warn": "--whiskers", "ticks": "--no-paws",
+		"warn": "--whiskers",
 	}[field]
 	return flag, ok
 }

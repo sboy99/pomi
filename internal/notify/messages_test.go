@@ -59,7 +59,7 @@ func TestMessageForIgnoresOtherEvents(t *testing.T) {
 			t.Errorf("%s produced a notification", k)
 		}
 	}
-	for _, c := range []machine.CueKind{machine.CueStart, machine.CueTick, machine.CueCountdown, machine.CueEnd} {
+	for _, c := range []machine.CueKind{machine.CueStart, machine.CueWarn, machine.CueCountdown, machine.CueEnd} {
 		if _, ok, _ := messageFor(machine.Event{Kind: machine.EventCueFired, Cue: c}); ok {
 			t.Errorf("cue %s produced a notification", c)
 		}

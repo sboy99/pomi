@@ -54,8 +54,6 @@ func soundForCue(k machine.CueKind) (Sound, bool) {
 	switch k {
 	case machine.CueStart:
 		return Chime, true
-	case machine.CueTick:
-		return Paw, true
 	case machine.CueWarn:
 		return Ping, true
 	case machine.CueCountdown:

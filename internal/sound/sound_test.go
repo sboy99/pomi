@@ -10,7 +10,6 @@ func TestSoundIsValidAndFileName(t *testing.T) {
 		{Chime, "start-chime.wav"},
 		{Ping, "ping.wav"},
 		{Countdown, "countdown.wav"},
-		{Paw, "paw.wav"},
 	}
 	for _, tc := range tests {
 		t.Run(string(tc.sound), func(t *testing.T) {

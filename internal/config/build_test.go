@@ -42,19 +42,6 @@ func TestBuildAppliesOverrides(t *testing.T) {
 	if s.Lives != 3 || s.Warn != 20*time.Second {
 		t.Errorf("lives/warn = %d/%v", s.Lives, s.Warn)
 	}
-	if s.Ticks != 10*time.Second {
-		t.Errorf("ticks = %v, want 10s", s.Ticks)
-	}
-}
-
-func TestBuildNoPawsTurnsTicksOff(t *testing.T) {
-	s, _, err := Build(Flags{Mood: "kitten", NoPaws: true})
-	if err != nil {
-		t.Fatalf("Build: %v", err)
-	}
-	if s.Ticks != 0 {
-		t.Errorf("ticks = %v, want 0", s.Ticks)
-	}
 }
 
 func TestBuildPassesOptionsThrough(t *testing.T) {
@@ -64,6 +51,29 @@ func TestBuildPassesOptionsThrough(t *testing.T) {
 	}
 	if !o.Hush || !o.NoNotify {
 		t.Errorf("options = %+v", o)
+	}
+}
+
+func TestBuildPassesQuietAndForegroundThrough(t *testing.T) {
+	_, o, err := Build(Flags{Mood: "kitten", Quiet: true})
+	if err != nil || !o.Quiet {
+		t.Errorf("quiet: options = %+v, err = %v", o, err)
+	}
+	_, o, err = Build(Flags{Mood: "kitten", Foreground: true})
+	if err != nil || !o.Foreground {
+		t.Errorf("foreground: options = %+v, err = %v", o, err)
+	}
+	_, o, _ = Build(Flags{Mood: "kitten"})
+	if o.Quiet || o.Foreground {
+		t.Errorf("defaults should be off: %+v", o)
+	}
+}
+
+func TestBuildRejectsQuietWithForeground(t *testing.T) {
+	_, _, err := Build(Flags{Mood: "kitten", Quiet: true, Foreground: true})
+
+	if err == nil || !strings.Contains(err.Error(), "--quiet") || !strings.Contains(err.Error(), "--foreground") {
+		t.Fatalf("err = %v, want one naming --quiet and --foreground", err)
 	}
 }
 
@@ -105,7 +115,7 @@ func TestBuildValidationErrorsKeepSentinelAndHideFieldNames(t *testing.T) {
 func TestFlagForField(t *testing.T) {
 	for field, want := range map[string]string{
 		"focus": "--pomo", "break": "--doro", "lives": "--lives",
-		"warn": "--whiskers", "ticks": "--no-paws",
+		"warn": "--whiskers",
 	} {
 		got, ok := flagForField(field)
 		if !ok || got != want {

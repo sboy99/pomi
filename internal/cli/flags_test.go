@@ -13,7 +13,6 @@ func TestFlagAliasesReachSameSettingAsCanonical(t *testing.T) {
 		{"--doro", "--rest", "7m"},
 		{"--lives", "--rounds", "2"},
 		{"--whiskers", "--warn", "10s"},
-		{"--no-paws", "--no-ticks", ""},
 		{"--hush", "--mute", ""},
 		{"--hush", "--silent", ""},
 	}
@@ -52,7 +51,6 @@ func TestHelpListsEachFlagOnceAndNamesAliasesInUsage(t *testing.T) {
 		{"--doro", "--break, --rest"},
 		{"--lives", "--rounds"},
 		{"--whiskers", "--warn"},
-		{"--no-paws", "--no-ticks"},
 		{"--hush", "--mute, --silent"},
 	} {
 		if n := strings.Count(stdout, c.flag+" "); n != 1 {
@@ -67,9 +65,46 @@ func TestHelpListsEachFlagOnceAndNamesAliasesInUsage(t *testing.T) {
 			}
 		}
 	}
-	for _, hidden := range []string{"--focus ", "--work ", "--rest ", "--rounds ", "--warn ", "--mute ", "--silent ", "--no-ticks "} {
+	for _, hidden := range []string{"--focus ", "--work ", "--rest ", "--rounds ", "--warn ", "--mute ", "--silent "} {
 		if strings.Contains(stdout, hidden) {
 			t.Errorf("alias %q appears as its own help entry", hidden)
 		}
+	}
+}
+
+func TestQuietFlagSpellingsReachStarterAsQuiet(t *testing.T) {
+	for _, flag := range []string{"-q", "--quiet", "-b", "--background"} {
+		t.Run(flag, func(t *testing.T) {
+			fake := &fakeStarter{}
+
+			_, stderr, code := run(t, fake, "start", flag)
+
+			if code != 0 || stderr != "" || fake.calls != 1 {
+				t.Fatalf("code=%d stderr=%q calls=%d", code, stderr, fake.calls)
+			}
+			if !fake.opts.Quiet || fake.opts.Foreground {
+				t.Errorf("opts = %+v, want Quiet only", fake.opts)
+			}
+		})
+	}
+}
+
+func TestForegroundFlagReachesStarter(t *testing.T) {
+	fake := &fakeStarter{}
+
+	_, _, code := run(t, fake, "start", "--foreground")
+
+	if code != 0 || !fake.opts.Foreground || fake.opts.Quiet {
+		t.Errorf("code=%d opts=%+v, want Foreground only", code, fake.opts)
+	}
+}
+
+func TestQuietWithForegroundFailsWithoutStarting(t *testing.T) {
+	fake := &fakeStarter{}
+
+	_, stderr, code := run(t, fake, "start", "-q", "--foreground")
+
+	if code == 0 || fake.calls != 0 || !strings.Contains(stderr, "--foreground") {
+		t.Errorf("code=%d calls=%d stderr=%q", code, fake.calls, stderr)
 	}
 }

@@ -8,17 +8,45 @@ const (
 	msgVersionLine  = "pomi version %s\n"
 	msgErrorPrefix  = "Pomi: "
 
+	msgPauseShort  = "Pause the running session"
+	msgResumeShort = "Resume a paused session"
+	msgSkipShort   = "Skip to the next phase"
+
+	msgStatusShort = "Show what Pomi is doing"
+	msgStopShort   = "Stop the session"
+
+	msgGoodbye = "Pomi going home. %s done.\n"
+
+	msgPaused           = "Pomi is loafing. %s left.\n"
+	msgResumedFocus     = "Pomi is hunting again. %s left.\n"
+	msgResumedBreak     = "Pomi is napping again. %s left.\n"
+	msgSkippedFocus     = "Pomi hopped to pomo %d of %d. %s of focus.\n"
+	msgSkippedFocusOpen = "Pomi hopped to pomo %d. %s of focus.\n"
+	msgSkippedBreak     = "Pomi hopped to doro. %s of napping.\n"
+	msgSkippedEnd       = "Pomi hopped to the end. All done.\n"
+
+	msgNotRunning     = "Pomi isn't running. Start with pomi purr."
+	msgAlreadyLoafing = "Pomi is already loafing."
+	msgNotLoafing     = "Pomi isn't loafing."
+
+	msgDaemonShort    = "Run or stop the background daemon"
+	msgDaemonRunShort = "Run the daemon in the foreground"
+	msgDaemonStop     = "Stop the background daemon"
+	msgDaemonGone     = "Pomi has left the menu bar.\n"
+
 	msgDidYouMean     = "Did you mean pomi %s?"
 	msgUnknownCommand = "unknown command %q"
 
 	msgAlsoFormat = " (also %s)"
 
-	flagMoodUsage     = "session mood: kitten (short) or tiger (long)"
-	flagPomoUsage     = "focus length, e.g. 25m"
-	flagDoroUsage     = "break length, e.g. 5m"
-	flagLivesUsage    = "number of rounds; 0 runs until stopped"
-	flagWhiskersUsage = "warn this long before a phase ends; 0 turns it off"
-	flagNoPawsUsage   = "silence the countdown ticks"
-	flagHushUsage     = "silence sound"
-	flagNoNotifyUsage = "disable notifications"
+	flagMoodUsage       = "session mood: kitten (short) or tiger (long)"
+	flagPomoUsage       = "focus length, e.g. 25m"
+	flagDoroUsage       = "break length, e.g. 5m"
+	flagLivesUsage      = "number of rounds; 0 runs until stopped"
+	flagWhiskersUsage   = "warn this long before a phase ends; 0 turns it off"
+	flagHushUsage       = "silence sound"
+	flagNoNotifyUsage   = "disable notifications"
+	flagQuietUsage      = "start in the background and return (also --background, -b)"
+	flagBackgroundUsage = "same as --quiet"
+	flagForegroundUsage = "run the session in this process, without the daemon"
 )
