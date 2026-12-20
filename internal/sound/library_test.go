@@ -142,3 +142,26 @@ func TestDefaultLibraryResolvesDirectories(t *testing.T) {
 		t.Error("cacheDir empty")
 	}
 }
+
+func TestLibraryPathReplacesSymlinkCacheEntryWithoutWritingThrough(t *testing.T) {
+	cacheDir := t.TempDir()
+	target := filepath.Join(t.TempDir(), "victim")
+	if err := os.WriteFile(target, []byte("keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, filepath.Join(cacheDir, Ping.FileName())); err != nil {
+		t.Skipf("symlinks unsupported: %v", err)
+	}
+
+	path, err := NewLibrary(t.TempDir(), cacheDir).Path(Ping)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got, _ := os.ReadFile(target); string(got) != "keep" {
+		t.Errorf("symlink target modified: %q", got)
+	}
+	if info, err := os.Lstat(path); err != nil || !info.Mode().IsRegular() {
+		t.Errorf("cache entry not a regular file: %v, %v", info, err)
+	}
+}

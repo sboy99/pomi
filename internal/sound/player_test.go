@@ -84,8 +84,10 @@ func TestCommandPlayerRejectsInvalidSound(t *testing.T) {
 	}
 }
 
-func TestExecRunnerStartsAndReapsProcess(t *testing.T) {
-	if err := (execRunner{}).Start("true"); err != nil {
-		t.Skipf("true not available: %v", err)
+func TestExecRunnerReportsMissingExecutable(t *testing.T) {
+	err := (execRunner{}).Start("pomi-no-such-executable")
+
+	if err == nil {
+		t.Error("Start() = nil, want error for missing executable")
 	}
 }
