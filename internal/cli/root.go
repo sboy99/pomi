@@ -30,7 +30,7 @@ func NewRoot(version string, starter Starter) *cobra.Command {
 		},
 		SuggestionsMinimumDistance: suggestionDistance,
 	}
-	root.SetVersionTemplate(msgVersionLine)
+	root.SetVersionTemplate(versionLine(version))
 	root.AddCommand(newStartCmd(starter), newVersionCmd(version))
 	return root
 }
@@ -56,15 +56,4 @@ func rootArgs(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf(msgDidYouMean, suggestions[0]) //nolint:staticcheck // user-facing sentence
 	}
 	return fmt.Errorf(msgUnknownCommand, args[0])
-}
-
-func newVersionCmd(version string) *cobra.Command {
-	return &cobra.Command{
-		Use:   "version",
-		Short: msgVersionShort,
-		Args:  cobra.NoArgs,
-		Run: func(cmd *cobra.Command, _ []string) {
-			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "pomi version %s\n", version)
-		},
-	}
 }

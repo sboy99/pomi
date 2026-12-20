@@ -1,6 +1,12 @@
 package cli
 
-import "github.com/spf13/pflag"
+import (
+	"fmt"
+	"sort"
+	"strings"
+
+	"github.com/spf13/pflag"
+)
 
 // flagAliases maps each alias to the canonical start flag it stands for.
 var flagAliases = map[string]string{
@@ -22,4 +28,20 @@ func normalizeAliases(_ *pflag.FlagSet, name string) pflag.NormalizedName {
 		return pflag.NormalizedName(canonical)
 	}
 	return pflag.NormalizedName(name)
+}
+
+// withAliases appends the "(also --x, --y)" suffix listing every alias of
+// the canonical flag, in alphabetical order.
+func withAliases(usage, canonical string) string {
+	var names []string
+	for alias, target := range flagAliases {
+		if target == canonical {
+			names = append(names, "--"+alias)
+		}
+	}
+	if len(names) == 0 {
+		return usage
+	}
+	sort.Strings(names)
+	return usage + fmt.Sprintf(msgAlsoFormat, strings.Join(names, ", "))
 }

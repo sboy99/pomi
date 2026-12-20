@@ -36,12 +36,12 @@ func newStartCmd(starter Starter) *cobra.Command {
 	f := cmd.Flags()
 	f.SetNormalizeFunc(normalizeAliases)
 	f.StringVarP(&flags.Mood, "mood", "m", defaultMood, flagMoodUsage)
-	f.StringVar(&flags.Pomo, "pomo", "", flagPomoUsage)
-	f.StringVar(&flags.Doro, "doro", "", flagDoroUsage)
-	f.IntVarP(&flags.Lives, "lives", "l", defaultLives, flagLivesUsage)
-	f.DurationVar(&flags.Whiskers, "whiskers", defaultWhiskers, flagWhiskersUsage)
-	f.BoolVar(&flags.NoPaws, "no-paws", false, flagNoPawsUsage)
-	f.BoolVar(&flags.Hush, "hush", false, flagHushUsage)
+	f.StringVar(&flags.Pomo, "pomo", "", withAliases(flagPomoUsage, "pomo"))
+	f.StringVar(&flags.Doro, "doro", "", withAliases(flagDoroUsage, "doro"))
+	f.IntVarP(&flags.Lives, "lives", "l", defaultLives, withAliases(flagLivesUsage, "lives"))
+	f.DurationVar(&flags.Whiskers, "whiskers", defaultWhiskers, withAliases(flagWhiskersUsage, "whiskers"))
+	f.BoolVar(&flags.NoPaws, "no-paws", false, withAliases(flagNoPawsUsage, "no-paws"))
+	f.BoolVar(&flags.Hush, "hush", false, withAliases(flagHushUsage, "hush"))
 	f.BoolVar(&flags.NoNotify, "no-notify", false, flagNoNotifyUsage)
 	return cmd
 }
