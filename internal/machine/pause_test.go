@@ -126,3 +126,25 @@ func TestCommandsAfterRunEndsReturnErrNotRunning(t *testing.T) {
 		t.Fatalf("Pause = %v, want ErrNotRunning", err)
 	}
 }
+
+func TestPauseFiresCuesAlreadyDueBeforeFreezing(t *testing.T) {
+	r := newRig(t, testSettings())
+	r.m.startPhase()
+	r.clk.Advance(2 * time.Second)
+
+	err := r.m.handlePause()
+
+	if err != nil {
+		t.Fatalf("handlePause: %v", err)
+	}
+	r.bus.Close()
+	var ticks int
+	for _, e := range r.rec.all() {
+		if e.Kind == EventCueFired && e.Cue == CueTick {
+			ticks++
+		}
+	}
+	if ticks != 3 {
+		t.Fatalf("ticks fired before pause = %d, want 3", ticks)
+	}
+}

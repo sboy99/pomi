@@ -2,7 +2,7 @@ package machine
 
 import (
 	"context"
-	"sync/atomic"
+	"sync"
 	"time"
 
 	"github.com/sboy99/pomi/internal/bus"
@@ -19,10 +19,10 @@ type Machine struct {
 
 	// commands carries control commands into the loop.
 	commands chan command
-	// running is true while Run is active.
-	running atomic.Bool
-	// exited is closed when the current Run returns; nil before the first Run.
-	exited atomic.Pointer[chan struct{}]
+	// mu guards exited.
+	mu sync.Mutex
+	// exited is non-nil while Run is active and is closed when it returns.
+	exited chan struct{}
 
 	state      State
 	phaseIndex int
@@ -52,17 +52,40 @@ func New(settings Settings, c clock.Clock, b *bus.Bus[Event]) (*Machine, error) 
 // context error on cancel; a session-ended event is published either way.
 // A concurrent Run returns ErrAlreadyRunning.
 func (m *Machine) Run(ctx context.Context) error {
-	if !m.running.CompareAndSwap(false, true) {
+	exited, ok := m.enter()
+	if !ok {
 		return ErrAlreadyRunning
 	}
-	exited := make(chan struct{})
-	m.exited.Store(&exited)
-	defer func() {
-		m.running.Store(false)
-		close(exited)
-	}()
+	defer m.leave(exited)
 
 	m.phaseIndex = 0
 	m.startPhase()
 	return m.loop(ctx)
+}
+
+// enter marks Run active and returns the channel closed when it leaves. It
+// reports false when a Run is already active.
+func (m *Machine) enter() (chan struct{}, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.exited != nil {
+		return nil, false
+	}
+	m.exited = make(chan struct{})
+	return m.exited, true
+}
+
+// leave marks Run inactive and releases commands waiting on exited.
+func (m *Machine) leave(exited chan struct{}) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.exited = nil
+	close(exited)
+}
+
+// activeExit returns the exit channel of the active Run, or nil when idle.
+func (m *Machine) activeExit() chan struct{} {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.exited
 }

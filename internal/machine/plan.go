@@ -15,13 +15,13 @@ type Phase struct {
 // Plan is the immutable sequence of phases for a session. Life n is focus n
 // followed by break n.
 type Plan struct {
-	focus, rest time.Duration
-	lives       int
+	preset Preset
+	lives  int
 }
 
 // NewPlan builds the plan for s. It does not validate s.
 func NewPlan(s Settings) Plan {
-	return Plan{focus: s.Preset.Focus, rest: s.Preset.Break, lives: s.Lives}
+	return Plan{preset: s.Preset, lives: s.Lives}
 }
 
 // Lives returns the number of lives; 0 means until stopped.
@@ -38,7 +38,7 @@ func (p Plan) Next(index int) (Phase, bool) {
 		return Phase{}, false
 	}
 	if index%2 == 0 {
-		return Phase{Kind: PhaseFocus, Length: p.focus, Life: life}, true
+		return Phase{Kind: PhaseFocus, Length: p.preset.Focus, Life: life}, true
 	}
-	return Phase{Kind: PhaseBreak, Length: p.rest, Life: life}, true
+	return Phase{Kind: PhaseBreak, Length: p.preset.Break, Life: life}, true
 }

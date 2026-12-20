@@ -17,8 +17,21 @@ type Cue struct {
 	Offset time.Duration
 }
 
-// cueRank orders cues that share an offset.
-var cueRank = map[CueKind]int{CueStart: 0, CueTick: 1, CueWarn: 2, CueCountdown: 3, CueEnd: 4}
+// rank orders cues that share an offset: start, tick, warn, countdown, end.
+func (k CueKind) rank() int {
+	switch k {
+	case CueStart:
+		return 0
+	case CueTick:
+		return 1
+	case CueWarn:
+		return 2
+	case CueCountdown:
+		return 3
+	default:
+		return 4
+	}
+}
 
 // cuesFor returns the cues for a phase sorted by offset, ties ordered start,
 // tick, warn, countdown, end. Cues with negative offsets are omitted.
@@ -45,7 +58,7 @@ func cuesFor(p Phase, s Settings) []Cue {
 		if cues[i].Offset != cues[j].Offset {
 			return cues[i].Offset < cues[j].Offset
 		}
-		return cueRank[cues[i].Kind] < cueRank[cues[j].Kind]
+		return cues[i].Kind.rank() < cues[j].Kind.rank()
 	})
 	return cues
 }

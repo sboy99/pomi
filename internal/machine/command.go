@@ -20,14 +20,14 @@ func (r request) apply(m *Machine) { r.reply <- r.handle(m) }
 // send runs h on the loop goroutine and returns its error. It returns
 // ErrNotRunning, without blocking, when Run is not active or exits first.
 func (m *Machine) send(h handler) error {
-	exited := m.exited.Load()
-	if !m.running.Load() || exited == nil {
+	exited := m.activeExit()
+	if exited == nil {
 		return ErrNotRunning
 	}
 	req := request{handle: h, reply: make(chan error, 1)}
 	select {
 	case m.commands <- req:
-	case <-*exited:
+	case <-exited:
 		return ErrNotRunning
 	}
 	return <-req.reply
@@ -42,14 +42,17 @@ func (m *Machine) Pause() error { return m.send((*Machine).handlePause) }
 func (m *Machine) Resume() error { return m.send((*Machine).handleResume) }
 
 func (m *Machine) handlePause() error {
-	switch m.state.Status {
-	case StatusPaused:
+	if m.state.Status == StatusPaused {
 		return ErrAlreadyPaused
-	case StatusRunning:
-	default:
+	}
+	if m.state.Status != StatusRunning {
 		return ErrNotRunning
 	}
 	m.syncElapsed()
+	m.fireDueCues()
+	if m.state.Status != StatusRunning {
+		return nil
+	}
 	m.state = m.state.pause(m.clock.Now())
 	m.stopTimers()
 	m.publish(Event{Kind: EventPaused})
@@ -57,11 +60,10 @@ func (m *Machine) handlePause() error {
 }
 
 func (m *Machine) handleResume() error {
-	switch m.state.Status {
-	case StatusPaused:
-	case StatusRunning:
+	if m.state.Status == StatusRunning {
 		return ErrNotPaused
-	default:
+	}
+	if m.state.Status != StatusPaused {
 		return ErrNotRunning
 	}
 	m.state = m.state.resume(m.clock.Now())
