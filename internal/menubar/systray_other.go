@@ -20,4 +20,5 @@ func (unavailableTray) Run(func(), func(itemKind)) error { return errNoTray }
 func (unavailableTray) SetIcon(Icon)                     {}
 func (unavailableTray) SetTitle(string)                  {}
 func (unavailableTray) SetMenu(menuModel)                {}
+func (unavailableTray) SetLabel(int, string)             {}
 func (unavailableTray) Quit()                            {}

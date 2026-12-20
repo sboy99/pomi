@@ -12,6 +12,9 @@ type tray interface {
 	SetTitle(title string)
 	// SetMenu replaces the click menu.
 	SetMenu(menu menuModel)
+	// SetLabel changes the text of the menu row at index in place, leaving
+	// the menu's structure alone.
+	SetLabel(index int, label string)
 	// Quit makes Run return.
 	Quit()
 }

@@ -41,6 +41,8 @@ type State struct {
 	Lives int
 	// EndsAt is when the phase ends; zero while paused, idle or done.
 	EndsAt time.Time
+	// Warn is the configured length of the warning window at the end of a phase.
+	Warn time.Duration
 	// PausedAt is when the session was paused; zero unless paused.
 	PausedAt time.Time
 
@@ -56,6 +58,7 @@ func (s State) begin(phase Phase, lives int, now time.Time) State {
 		Remaining:    phase.Length,
 		Life:         phase.Life,
 		Lives:        lives,
+		Warn:         s.Warn,
 		EndsAt:       now.Add(phase.Length),
 		runningSince: now,
 	}

@@ -19,7 +19,6 @@ const doneDuration = 5 * time.Second
 type MenuBar struct {
 	tray       tray
 	controller Controller
-	warn       time.Duration
 	clock      clock.Clock
 	logger     *slog.Logger
 
@@ -38,26 +37,31 @@ type MenuBar struct {
 
 var _ bus.Listener[machine.Event] = (*MenuBar)(nil)
 
-// New returns a MenuBar for the platform tray. warn is the length of the bell
-// window at the end of a phase.
-func New(c Controller, warn time.Duration, clk clock.Clock, logger *slog.Logger) *MenuBar {
-	return newMenuBar(newTray(), c, warn, clk, logger)
+// New returns a MenuBar for the platform tray. The bell window follows the
+// Warn each session's state carries.
+func New(c Controller, clk clock.Clock, logger *slog.Logger) *MenuBar {
+	return newMenuBar(newTray(), c, clk, logger)
 }
 
-func newMenuBar(t tray, c Controller, warn time.Duration, clk clock.Clock, logger *slog.Logger) *MenuBar {
+func newMenuBar(t tray, c Controller, clk clock.Clock, logger *slog.Logger) *MenuBar {
 	return &MenuBar{
 		tray:       t,
 		controller: c,
-		warn:       warn,
 		clock:      clk,
 		logger:     logger,
 		quit:       make(chan struct{}),
 	}
 }
 
-// Run shows the menu bar item and blocks until Quit or Close. It returns an
+// Run shows the menu bar item and blocks until Quit or Close. It returns at
+// once if Close came first. It returns an
 // error if the tray cannot start.
 func (m *MenuBar) Run() error {
+	select {
+	case <-m.quit:
+		return nil
+	default:
+	}
 	return m.tray.Run(m.onReady, m.onClick)
 }
 
@@ -75,10 +79,13 @@ func (m *MenuBar) OnEvent(e machine.Event) {
 	m.mu.Lock()
 	m.gen++
 	m.state = e.State
+	if e.Kind == machine.EventSessionEnded && e.Stopped {
+		m.state = machine.State{}
+	}
 	m.render()
 	gen := m.gen
 	m.mu.Unlock()
-	if e.State.Status == machine.StatusDone {
+	if e.State.Status == machine.StatusDone && !e.Stopped {
 		go m.revertAfterDone(gen)
 	}
 }
@@ -88,6 +95,11 @@ func (m *MenuBar) onReady() {
 	defer m.mu.Unlock()
 	m.ready = true
 	m.render()
+	select {
+	case <-m.quit:
+		m.tray.Quit() // Close ran before the tray was up
+	default:
+	}
 }
 
 // revertAfterDone shows idle once doneDuration passes, unless a newer event
@@ -112,17 +124,39 @@ func (m *MenuBar) render() {
 	if !m.ready {
 		return
 	}
-	icon, title, menu := iconFor(m.state), titleFor(m.state, m.warn), newMenuModel(m.state)
+	icon, title, menu := iconFor(m.state), titleFor(m.state, m.state.Warn), newMenuModel(m.state)
 	if !m.written || icon != m.icon {
 		m.tray.SetIcon(icon)
 	}
 	if !m.written || title != m.title {
 		m.tray.SetTitle(title)
 	}
-	if !m.written || !slices.Equal(menu, m.menu) {
-		m.tray.SetMenu(menu)
-	}
+	m.renderMenu(menu)
 	m.icon, m.title, m.menu, m.written = icon, title, menu, true
+}
+
+// renderMenu updates the tray menu. When only labels changed it renames rows
+// in place; any other change rebuilds the menu. Caller holds mu.
+func (m *MenuBar) renderMenu(menu menuModel) {
+	if m.written && slices.Equal(menu, m.menu) {
+		return
+	}
+	if !m.written || !sameStructure(menu, m.menu) {
+		m.tray.SetMenu(menu)
+		return
+	}
+	for i := range menu {
+		if menu[i].Label != m.menu[i].Label {
+			m.tray.SetLabel(i, menu[i].Label)
+		}
+	}
+}
+
+// sameStructure reports whether a and b differ at most in row labels.
+func sameStructure(a, b menuModel) bool {
+	return slices.EqualFunc(a, b, func(x, y menuItem) bool {
+		return x.Kind == y.Kind && x.Enabled == y.Enabled
+	})
 }
 
 // onClick sends a menu click to the Controller. Failures are logged only.
