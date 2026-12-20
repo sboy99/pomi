@@ -118,7 +118,6 @@ func TestReopeningAppendsAndCountsExistingSize(t *testing.T) {
 	}
 	defer func() { _ = second.Close() }()
 	second.Logf(at, "daemon", "two two two two two two")
-	second.Logf(at, "daemon", "three")
 
 	if !strings.Contains(readFile(t, path+".1"), "one") {
 		t.Fatalf("existing size not counted; old=%q", readFile(t, path+".1"))
