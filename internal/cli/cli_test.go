@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -14,7 +15,12 @@ type result struct {
 
 func run(args ...string) result {
 	var out, errOut bytes.Buffer
-	code := Execute(args, &out, &errOut, "1.2.3")
+	code := 0
+	if err := Execute(args, &out, &errOut, "1.2.3"); err != nil {
+		// Mirror what main does with a returned error.
+		fmt.Fprintf(&errOut, "pomi: %v\n", err)
+		code = 1
+	}
 	return result{stdout: out.String(), stderr: errOut.String(), code: code}
 }
 

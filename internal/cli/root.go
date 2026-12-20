@@ -8,21 +8,16 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// Execute runs pomi with args (without the program name) and returns the
-// process exit code.
-func Execute(args []string, stdout, stderr io.Writer, version string) int {
+// Execute runs pomi with args (without the program name). It returns a
+// non-nil error when the run fails; the caller reports it and exits.
+func Execute(args []string, stdout, stderr io.Writer, version string) error {
 	args = normalizeArgs(args)
 	root := newRoot(stdout, stderr, version, args)
 	if name, unknown := unknownCommand(root, args); unknown {
-		writeUnknown(stderr, name)
-		return 1
+		return unknownCommandError(name)
 	}
 	root.SetArgs(args)
-	if err := root.Execute(); err != nil {
-		fmt.Fprintf(stderr, "pomi: %v\n", err)
-		return 1
-	}
-	return 0
+	return root.Execute()
 }
 
 // commandNameArgs is how many leading arguments name the command itself; the
@@ -51,10 +46,12 @@ func newRoot(stdout, stderr io.Writer, version string, args []string) *cobra.Com
 }
 
 func commandFor(spec commandSpec, args []string) *cobra.Command {
-	if spec.Name == "start" {
+	switch spec.Name {
+	case "start":
 		return startCommand(spec, args[min(commandNameArgs, len(args)):])
+	default:
+		return stubCommand(spec)
 	}
-	return stubCommand(spec)
 }
 
 func stubCommand(spec commandSpec) *cobra.Command {
@@ -95,11 +92,9 @@ func unknownCommand(root *cobra.Command, args []string) (string, bool) {
 	return args[0], err != nil || found == root
 }
 
-func writeUnknown(stderr io.Writer, name string) {
-	fmt.Fprintf(stderr, "pomi: unknown command %q\n", name)
+func unknownCommandError(name string) error {
 	if plain, ok := suggest(name); ok {
-		fmt.Fprintf(stderr, "\nDid you mean pomi %s?\n", plain)
-		return
+		return fmt.Errorf("unknown command %q\n\nDid you mean pomi %s?", name, plain)
 	}
-	fmt.Fprintln(stderr, "\nRun pomi help to see the commands.")
+	return fmt.Errorf("unknown command %q\n\nRun pomi help to see the commands.", name)
 }
