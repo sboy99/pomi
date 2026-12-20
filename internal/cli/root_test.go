@@ -163,3 +163,21 @@ func TestUnknownCommandWithoutSuggestion(t *testing.T) {
 		t.Errorf("code=%d stderr=%q", code, stderr)
 	}
 }
+
+func TestCommandMatchingSkipsFlagValuesBeforeCommand(t *testing.T) {
+	for _, args := range [][]string{
+		{"--mood", "tiger", "START"},
+		{"-m", "tiger", "PURR"},
+		{"--mood=tiger", "START"},
+		{"--focus", "20m", "--rest", "5m", "Go"},
+		{"-l", "2", "BEGIN"},
+	} {
+		fake := &fakeStarter{}
+
+		_, stderr, code := run(t, fake, args...)
+
+		if code != 0 || fake.calls != 1 {
+			t.Errorf("%v: code=%d calls=%d stderr=%q", args, code, fake.calls, stderr)
+		}
+	}
+}
