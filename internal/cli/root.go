@@ -18,8 +18,8 @@ type Starter interface {
 }
 
 // NewRoot builds the pomi root command; start hands work to starter and the
-// control commands to remote.
-func NewRoot(version string, starter Starter, remote Remote) *cobra.Command {
+// control commands to remote; the hidden daemon command runs daemonRun.
+func NewRoot(version string, starter Starter, remote Remote, daemonRun func(context.Context) error) *cobra.Command {
 	root := &cobra.Command{
 		Use:           "pomi",
 		Short:         msgRootShort,
@@ -36,6 +36,7 @@ func NewRoot(version string, starter Starter, remote Remote) *cobra.Command {
 	root.AddCommand(newStartCmd(starter), newVersionCmd(version))
 	root.AddCommand(newControlCmds(remote)...)
 	root.AddCommand(newStatusCmds(remote)...)
+	root.AddCommand(newDaemonCmd(remote, daemonRun))
 	return root
 }
 

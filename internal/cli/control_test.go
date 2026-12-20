@@ -18,7 +18,10 @@ type fakeRemote struct {
 	actErr   error
 	state    machine.State
 	stateErr error
+	shutdown error
 }
+
+func (f *fakeRemote) Shutdown() error { f.calls = append(f.calls, "shutdown"); return f.shutdown }
 
 func (f *fakeRemote) Pause() error  { f.calls = append(f.calls, "pause"); return f.actErr }
 func (f *fakeRemote) Resume() error { f.calls = append(f.calls, "resume"); return f.actErr }
@@ -37,7 +40,7 @@ var _ cli.Remote = (*ipc.Client)(nil)
 
 func runRemote(t *testing.T, remote cli.Remote, args ...string) (stdout, stderr string, code int) {
 	t.Helper()
-	root := cli.NewRoot("dev", &fakeStarter{}, remote)
+	root := cli.NewRoot("dev", &fakeStarter{}, remote, noDaemon)
 	var out, errOut bytes.Buffer
 	root.SetOut(&out)
 	root.SetErr(&errOut)

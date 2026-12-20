@@ -26,7 +26,7 @@ func (f *fakeStarter) Start(ctx context.Context, s machine.Settings, o config.Op
 
 func run(t *testing.T, starter cli.Starter, args ...string) (stdout, stderr string, code int) {
 	t.Helper()
-	root := cli.NewRoot("dev", starter, &fakeRemote{})
+	root := cli.NewRoot("dev", starter, &fakeRemote{}, noDaemon)
 	var out, errOut bytes.Buffer
 	root.SetOut(&out)
 	root.SetErr(&errOut)

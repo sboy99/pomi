@@ -17,6 +17,7 @@ type Remote interface {
 	Skip() error
 	Stop() (machine.State, error)
 	State() (machine.State, error)
+	Shutdown() error
 }
 
 // controlSpec describes one control command: how to act and how to word the result.
