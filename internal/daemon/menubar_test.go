@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sboy99/pomi/internal/config"
 	"github.com/sboy99/pomi/internal/ipc"
 	"github.com/sboy99/pomi/internal/machine"
 	"github.com/sboy99/pomi/internal/menubar"
@@ -79,7 +80,7 @@ func TestMenuControllerStartLaunchesDefaultSession(t *testing.T) {
 	bar := newFakeMenuBar(nil)
 	r, c := startWithMenu(t, bar)
 
-	if err := c.Start(); err != nil {
+	if err := c.Start(machine.PresetShort); err != nil {
 		t.Fatal(err)
 	}
 
@@ -91,19 +92,19 @@ func TestMenuControllerStartLaunchesDefaultSession(t *testing.T) {
 
 func TestMenuControllerStartWhileRunningFails(t *testing.T) {
 	r, c := startWithMenu(t, newFakeMenuBar(nil))
-	if err := c.Start(); err != nil {
+	if err := c.Start(machine.PresetShort); err != nil {
 		t.Fatal(err)
 	}
 	_ = r
 
-	if err := c.Start(); !errors.Is(err, machine.ErrAlreadyRunning) {
+	if err := c.Start(machine.PresetShort); !errors.Is(err, machine.ErrAlreadyRunning) {
 		t.Fatalf("second Start = %v, want already running", err)
 	}
 }
 
 func TestMenuControllerPauseResumeSkipReachSession(t *testing.T) {
 	r, c := startWithMenu(t, newFakeMenuBar(nil))
-	if err := c.Start(); err != nil {
+	if err := c.Start(machine.PresetShort); err != nil {
 		t.Fatal(err)
 	}
 
@@ -132,7 +133,7 @@ func TestMenuBarListensToSessionEvents(t *testing.T) {
 	bar := newFakeMenuBar(nil)
 	_, c := startWithMenu(t, bar)
 
-	if err := c.Start(); err != nil {
+	if err := c.Start(machine.PresetShort); err != nil {
 		t.Fatal(err)
 	}
 
@@ -142,7 +143,7 @@ func TestMenuBarListensToSessionEvents(t *testing.T) {
 func TestMenuQuitStopsSessionAndEndsDaemon(t *testing.T) {
 	bar := newFakeMenuBar(nil)
 	r, c := startWithMenu(t, bar)
-	if err := c.Start(); err != nil {
+	if err := c.Start(machine.PresetShort); err != nil {
 		t.Fatal(err)
 	}
 
@@ -194,4 +195,94 @@ func TestMenuBarStartFailureIsLoggedAndIdleExitReturns(t *testing.T) {
 		t.Fatalf("daemon stopped answering: %v", err)
 	}
 	r.advanceUntilExit(t)
+}
+
+func TestMenuControllerStartUsesGivenPreset(t *testing.T) {
+	r, c := startWithMenu(t, newFakeMenuBar(nil))
+
+	if err := c.Start(machine.PresetLong); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := r.ff.settings[len(r.ff.settings)-1].Preset; got != machine.PresetLong {
+		t.Fatalf("session preset = %+v, want the long preset", got)
+	}
+}
+
+func TestMenuControllerStopEndsSessionAndKeepsDaemon(t *testing.T) {
+	r, c := startWithMenu(t, newFakeMenuBar(nil))
+	if err := c.Start(machine.PresetShort); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := c.Stop(); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := r.ff.last(t).called(); !slices.Equal(got, []string{"stop"}) {
+		t.Fatalf("session calls = %v, want [stop]", got)
+	}
+	if err := r.client.Ping(); err != nil {
+		t.Fatalf("daemon stopped after Stop: %v", err)
+	}
+}
+
+func TestMenuControllerStopWithoutSessionFails(t *testing.T) {
+	_, c := startWithMenu(t, newFakeMenuBar(nil))
+	if err := c.Stop(); !errors.Is(err, machine.ErrNotRunning) {
+		t.Fatalf("Stop = %v, want not running", err)
+	}
+}
+
+func TestMenuControllerSwitchesStartOnAndFlip(t *testing.T) {
+	_, c := startWithMenu(t, newFakeMenuBar(nil))
+	if c.Muted() || !c.Notify() {
+		t.Fatalf("defaults: Muted=%v Notify=%v, want sound on and notifications on", c.Muted(), c.Notify())
+	}
+
+	c.SetMuted(true)
+	c.SetNotify(false)
+
+	if !c.Muted() || c.Notify() {
+		t.Fatalf("after set: Muted=%v Notify=%v", c.Muted(), c.Notify())
+	}
+}
+
+func TestSessionsShareTheDaemonSwitches(t *testing.T) {
+	r, c := startWithMenu(t, newFakeMenuBar(nil))
+	if err := c.Start(machine.PresetShort); err != nil {
+		t.Fatal(err)
+	}
+	opts := r.ff.options[len(r.ff.options)-1]
+
+	c.SetMuted(true)
+	c.SetNotify(false)
+
+	if config.IsOn(opts.Sound) || config.IsOn(opts.Notifications) {
+		t.Fatalf("session switches did not follow the menu: sound on=%v notifications on=%v",
+			config.IsOn(opts.Sound), config.IsOn(opts.Notifications))
+	}
+}
+
+func TestMenuControllerOpenDocsOpensProjectPage(t *testing.T) {
+	var opened []string
+	r, c := startWithMenu(t, newFakeMenuBar(nil))
+	r.d.SetOpener(func(url string) error { opened = append(opened, url); return nil })
+
+	if err := c.OpenDocs(); err != nil {
+		t.Fatal(err)
+	}
+
+	if !slices.Equal(opened, []string{DocsURL}) || DocsURL != "https://github.com/sboy99/pomi" {
+		t.Fatalf("opened %v, want the project page", opened)
+	}
+}
+
+func TestMenuControllerOpenDocsReportsOpenerError(t *testing.T) {
+	r, c := startWithMenu(t, newFakeMenuBar(nil))
+	r.d.SetOpener(func(string) error { return errSomething })
+
+	if err := c.OpenDocs(); !errors.Is(err, errSomething) {
+		t.Fatalf("OpenDocs = %v, want the opener error", err)
+	}
 }

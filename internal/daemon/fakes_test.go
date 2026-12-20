@@ -115,6 +115,7 @@ type fakeFactory struct {
 	mu         sync.Mutex
 	sessions   []*fakeSession
 	options    []config.Options
+	settings   []machine.Settings
 	extraCount []int
 	err        error
 	panicOnRun bool
@@ -122,7 +123,7 @@ type fakeFactory struct {
 	exitDelay  time.Duration
 }
 
-func (ff *fakeFactory) New(_ machine.Settings, o config.Options, extra ...bus.Listener[machine.Event]) (Session, error) {
+func (ff *fakeFactory) New(settings machine.Settings, o config.Options, extra ...bus.Listener[machine.Event]) (Session, error) {
 	ff.mu.Lock()
 	defer ff.mu.Unlock()
 	if ff.err != nil {
@@ -132,6 +133,7 @@ func (ff *fakeFactory) New(_ machine.Settings, o config.Options, extra ...bus.Li
 	s.panicOnRun, s.silent, s.exitDelay = ff.panicOnRun, ff.silent, ff.exitDelay
 	ff.sessions = append(ff.sessions, s)
 	ff.options = append(ff.options, o)
+	ff.settings = append(ff.settings, settings)
 	ff.extraCount = append(ff.extraCount, len(extra))
 	return s, nil
 }
