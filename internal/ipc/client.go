@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"net"
 	"time"
+
+	"github.com/sboy99/pomi/internal/machine"
 )
 
 // DefaultTimeout bounds a whole client exchange.
@@ -53,4 +55,50 @@ func (c *Client) Do(req Request) (Response, error) {
 func (c *Client) Ping() error {
 	_, err := c.Do(NewRequest(ActionPing))
 	return err
+}
+
+// ErrMissingState means an ok reply that should carry state did not.
+var ErrMissingState = errors.New("reply carries no state")
+
+// Start asks the daemon to begin a session and returns its first state.
+func (c *Client) Start(s machine.Settings, hush, noNotify bool) (machine.State, error) {
+	return c.doState(NewStartRequest(s, hush, noNotify))
+}
+
+// Status returns the daemon's session state.
+func (c *Client) Status() (machine.State, error) { return c.doState(NewRequest(ActionStatus)) }
+
+// State returns the daemon's session state; it is Status under the view
+// controller's name.
+func (c *Client) State() (machine.State, error) { return c.Status() }
+
+// Stop ends the session and returns its final state.
+func (c *Client) Stop() (machine.State, error) { return c.doState(NewRequest(ActionStop)) }
+
+// Pause freezes the running phase.
+func (c *Client) Pause() error { return c.doNoState(ActionPause) }
+
+// Resume continues a paused phase.
+func (c *Client) Resume() error { return c.doNoState(ActionResume) }
+
+// Skip ends the current phase early.
+func (c *Client) Skip() error { return c.doNoState(ActionSkip) }
+
+// Shutdown asks the daemon to exit.
+func (c *Client) Shutdown() error { return c.doNoState(ActionShutdown) }
+
+func (c *Client) doNoState(a Action) error {
+	_, err := c.Do(NewRequest(a))
+	return err
+}
+
+func (c *Client) doState(req Request) (machine.State, error) {
+	resp, err := c.Do(req)
+	if err != nil {
+		return machine.State{}, err
+	}
+	if resp.State == nil {
+		return machine.State{}, ErrMissingState
+	}
+	return *resp.State, nil
 }
