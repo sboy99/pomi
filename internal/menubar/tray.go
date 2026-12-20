@@ -1,10 +1,5 @@
 package menubar
 
-import "errors"
-
-// errNoTray is returned by Run when the platform has no menu bar.
-var errNoTray = errors.New("menubar: no tray on this platform")
-
 // tray is the only seam to the real system tray. Every systray call lives
 // behind it so tests drive MenuBar with a fake.
 type tray interface {
@@ -20,15 +15,3 @@ type tray interface {
 	// Quit makes Run return.
 	Quit()
 }
-
-// unavailableTray is the tray used until a platform provides one.
-type unavailableTray struct{}
-
-func (unavailableTray) Run(func(), func(itemKind)) error { return errNoTray }
-func (unavailableTray) SetIcon(Icon)                     {}
-func (unavailableTray) SetTitle(string)                  {}
-func (unavailableTray) SetMenu(menuModel)                {}
-func (unavailableTray) Quit()                            {}
-
-// newTray returns the platform tray.
-func newTray() tray { return unavailableTray{} }
