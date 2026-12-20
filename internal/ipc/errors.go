@@ -2,6 +2,7 @@ package ipc
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/sboy99/pomi/internal/machine"
 )
@@ -65,13 +66,18 @@ func CodeOf(err error) Code {
 	return CodeInternal
 }
 
-// ErrorFromCode returns the machine error for a mapped code. Any other code
-// becomes an *Error carrying code and message.
+// ErrorFromCode returns the machine error for a mapped code, wrapped with
+// message when it adds detail. Any other code becomes an *Error carrying code
+// and message.
 func ErrorFromCode(code Code, message string) error {
 	for _, m := range machineErrors {
-		if m.code == code {
+		if m.code != code {
+			continue
+		}
+		if message == "" || message == m.err.Error() {
 			return m.err
 		}
+		return fmt.Errorf("%w: %s", m.err, message)
 	}
 	return &Error{Code: code, Message: message}
 }
