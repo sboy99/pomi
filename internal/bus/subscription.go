@@ -21,8 +21,14 @@ func newSubscription[T any](l Listener[T], buffer int, wg *sync.WaitGroup) *subs
 func (s *subscription[T]) run(wg *sync.WaitGroup) {
 	defer wg.Done()
 	for e := range s.inbox {
-		s.listener.OnEvent(e)
+		s.deliver(e)
 	}
+}
+
+// deliver calls OnEvent, recovering a panic so only that call is lost.
+func (s *subscription[T]) deliver(e T) {
+	defer func() { _ = recover() }()
+	s.listener.OnEvent(e)
 }
 
 // enqueue puts e in the inbox, blocking until there is room.

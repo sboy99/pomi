@@ -165,3 +165,38 @@ func TestDefaultBufferHoldsBurst(t *testing.T) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
 }
+
+// panicker panics on the first event and records the rest.
+type panicker struct {
+	recorder
+	once sync.Once
+}
+
+func (p *panicker) OnEvent(e int) {
+	panicked := false
+	p.once.Do(func() { panicked = true })
+	if panicked {
+		panic("boom")
+	}
+	p.recorder.OnEvent(e)
+}
+
+func TestPanickingListenerStillReceivesLaterEvents(t *testing.T) {
+	b := bus.New(bus.Options[int]{})
+	p := &panicker{}
+	other := &recorder{}
+	b.Subscribe(p)
+	b.Subscribe(other)
+
+	for _, e := range sequence(5) {
+		b.Publish(e)
+	}
+	b.Close()
+
+	if got, want := p.events(), []int{1, 2, 3, 4}; !equal(got, want) {
+		t.Fatalf("panicking listener got %v, want %v", got, want)
+	}
+	if got, want := other.events(), sequence(5); !equal(got, want) {
+		t.Fatalf("other listener got %v, want %v", got, want)
+	}
+}
