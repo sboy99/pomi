@@ -35,6 +35,14 @@ var controlSpecs = []controlSpec{
 	{"skip", []string{"hop", "next"}, msgSkipShort, Remote.Skip, skippedLine},
 }
 
+func newControlCmds(remote Remote) []*cobra.Command {
+	cmds := make([]*cobra.Command, 0, len(controlSpecs))
+	for _, spec := range controlSpecs {
+		cmds = append(cmds, newControlCmd(remote, spec))
+	}
+	return cmds
+}
+
 func newControlCmd(remote Remote, spec controlSpec) *cobra.Command {
 	return newLineCmd(spec.use, spec.aliases, spec.short, func() (string, error) {
 		if err := spec.act(remote); err != nil {
