@@ -53,7 +53,7 @@ func rootArgs(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 	if suggestions := cmd.SuggestionsFor(args[0]); len(suggestions) > 0 {
-		return fmt.Errorf(msgDidYouMean, suggestions[0])
+		return fmt.Errorf(msgDidYouMean, suggestions[0]) //nolint:staticcheck // user-facing sentence
 	}
 	return fmt.Errorf(msgUnknownCommand, args[0])
 }

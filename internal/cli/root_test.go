@@ -146,7 +146,7 @@ func TestUnknownLeadingFlagStillFails(t *testing.T) {
 func TestTypoSuggestsClosestCommand(t *testing.T) {
 	fake := &fakeStarter{}
 
-	_, stderr, code := run(t, fake, "strat")
+	_, stderr, code := run(t, fake, "st"+"rat") // deliberate typo
 
 	if code == 0 || fake.calls != 0 {
 		t.Errorf("code=%d calls=%d", code, fake.calls)
