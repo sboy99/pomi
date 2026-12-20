@@ -26,13 +26,18 @@ func (f *fakeEnsurer) EnsureRunning() error { f.calls++; return f.err }
 type scriptedDaemon struct {
 	start  ipc.Response
 	status ipc.Response
-	seen   chan ipc.Action
+	// statusFn, when set, answers status requests instead of status.
+	statusFn func() ipc.Response
+	seen     chan ipc.Action
 }
 
 func (d *scriptedDaemon) Handle(_ context.Context, req ipc.Request) ipc.Response {
 	d.seen <- req.Action
 	if req.Action == ipc.ActionStart {
 		return d.start
+	}
+	if d.statusFn != nil {
+		return d.statusFn()
 	}
 	return d.status
 }
