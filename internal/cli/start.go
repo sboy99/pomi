@@ -34,6 +34,7 @@ func newStartCmd(starter Starter) *cobra.Command {
 		},
 	}
 	f := cmd.Flags()
+	f.SetNormalizeFunc(normalizeAliases)
 	f.StringVarP(&flags.Mood, "mood", "m", defaultMood, flagMoodUsage)
 	f.StringVar(&flags.Pomo, "pomo", "", flagPomoUsage)
 	f.StringVar(&flags.Doro, "doro", "", flagDoroUsage)
