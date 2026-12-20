@@ -1,0 +1,36 @@
+package bus
+
+import "sync"
+
+// subscription owns one listener's inbox and the goroutine that drains it.
+type subscription[T any] struct {
+	inbox    chan T
+	listener Listener[T]
+}
+
+// newSubscription creates a subscription with an inbox of the given size and
+// starts its delivery goroutine, tracked by wg.
+func newSubscription[T any](l Listener[T], buffer int, wg *sync.WaitGroup) *subscription[T] {
+	s := &subscription[T]{inbox: make(chan T, buffer), listener: l}
+	wg.Add(1)
+	go s.run(wg)
+	return s
+}
+
+// run delivers queued events in order until the inbox is closed and empty.
+func (s *subscription[T]) run(wg *sync.WaitGroup) {
+	defer wg.Done()
+	for e := range s.inbox {
+		s.listener.OnEvent(e)
+	}
+}
+
+// enqueue puts e in the inbox, blocking until there is room.
+func (s *subscription[T]) enqueue(e T) {
+	s.inbox <- e
+}
+
+// close stops accepting events; queued events are still delivered.
+func (s *subscription[T]) close() {
+	close(s.inbox)
+}
