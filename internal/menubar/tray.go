@@ -4,17 +4,17 @@ package menubar
 // behind it so tests drive MenuBar with a fake.
 type tray interface {
 	// Run blocks until Quit. It calls onReady once the tray can take
-	// updates, and onClick with the kind of each clicked menu item.
-	Run(onReady func(), onClick func(kind itemKind)) error
-	// SetIcon shows icon.
-	SetIcon(icon Icon)
-	// SetTitle shows title next to the icon.
+	// updates, and onClick with each clicked menu row.
+	Run(onReady func(), onClick func(item menuItem)) error
+	// SetTitle shows title as the item's text. The item has no image.
 	SetTitle(title string)
 	// SetMenu replaces the click menu.
 	SetMenu(menu menuModel)
 	// SetLabel changes the text of the menu row at index in place, leaving
 	// the menu's structure alone.
 	SetLabel(index int, label string)
+	// SetChecked changes the check mark of the menu row at index in place.
+	SetChecked(index int, checked bool)
 	// Quit makes Run return.
 	Quit()
 }

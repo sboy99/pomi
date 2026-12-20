@@ -21,6 +21,7 @@ type MenuBar struct {
 	controller Controller
 	clock      clock.Clock
 	logger     *slog.Logger
+	opts       Options
 
 	closeOnce sync.Once
 	quit      chan struct{}
@@ -29,26 +30,26 @@ type MenuBar struct {
 	ready   bool
 	gen     int // bumped on each event; stale done-reverts are ignored
 	state   machine.State
-	icon    Icon
 	title   string
 	menu    menuModel
-	written bool // icon, title and menu hold what the tray shows
+	written bool // title and menu hold what the tray shows
 }
 
 var _ bus.Listener[machine.Event] = (*MenuBar)(nil)
 
-// New returns a MenuBar for the platform tray. The bell window follows the
+// New returns a MenuBar for the platform tray. The warning window follows the
 // Warn each session's state carries.
-func New(c Controller, clk clock.Clock, logger *slog.Logger) *MenuBar {
-	return newMenuBar(newTray(), c, clk, logger)
+func New(c Controller, clk clock.Clock, logger *slog.Logger, opts Options) *MenuBar {
+	return newMenuBar(newTray(), c, clk, logger, opts)
 }
 
-func newMenuBar(t tray, c Controller, clk clock.Clock, logger *slog.Logger) *MenuBar {
+func newMenuBar(t tray, c Controller, clk clock.Clock, logger *slog.Logger, opts Options) *MenuBar {
 	return &MenuBar{
 		tray:       t,
 		controller: c,
 		clock:      clk,
 		logger:     logger,
+		opts:       opts,
 		quit:       make(chan struct{}),
 	}
 }
@@ -124,19 +125,17 @@ func (m *MenuBar) render() {
 	if !m.ready {
 		return
 	}
-	icon, title, menu := iconFor(m.state), titleFor(m.state, m.state.Warn), newMenuModel(m.state)
-	if !m.written || icon != m.icon {
-		m.tray.SetIcon(icon)
-	}
+	title := titleFor(m.state, m.opts)
+	menu := newMenuModel(m.state, toggles{Muted: m.controller.Muted(), Notify: m.controller.Notify()})
 	if !m.written || title != m.title {
 		m.tray.SetTitle(title)
 	}
 	m.renderMenu(menu)
-	m.icon, m.title, m.menu, m.written = icon, title, menu, true
+	m.title, m.menu, m.written = title, menu, true
 }
 
-// renderMenu updates the tray menu. When only labels changed it renames rows
-// in place; any other change rebuilds the menu. Caller holds mu.
+// renderMenu updates the tray menu. When only labels or check marks changed
+// it updates rows in place; any other change rebuilds the menu. Caller holds mu.
 func (m *MenuBar) renderMenu(menu menuModel) {
 	if m.written && slices.Equal(menu, m.menu) {
 		return
@@ -149,32 +148,63 @@ func (m *MenuBar) renderMenu(menu menuModel) {
 		if menu[i].Label != m.menu[i].Label {
 			m.tray.SetLabel(i, menu[i].Label)
 		}
+		if menu[i].Checked != m.menu[i].Checked {
+			m.tray.SetChecked(i, menu[i].Checked)
+		}
 	}
 }
 
-// sameStructure reports whether a and b differ at most in row labels.
+// sameStructure reports whether a and b differ at most in row labels and
+// check marks.
 func sameStructure(a, b menuModel) bool {
 	return slices.EqualFunc(a, b, func(x, y menuItem) bool {
-		return x.Kind == y.Kind && x.Enabled == y.Enabled
+		return x.Kind == y.Kind && x.Enabled == y.Enabled && x.Preset == y.Preset
 	})
 }
 
 // onClick sends a menu click to the Controller. Failures are logged only.
-func (m *MenuBar) onClick(kind itemKind) {
+func (m *MenuBar) onClick(item menuItem) {
 	var err error
-	switch kind {
-	case itemStart:
-		err = m.controller.Start()
-	case itemLoaf:
-		err = m.controller.Pause()
-	case itemWake:
-		err = m.controller.Resume()
-	case itemHop:
-		err = m.controller.Skip()
+	switch item.Kind {
+	case itemMute:
+		m.controller.SetMuted(!m.controller.Muted())
+		m.refresh()
+	case itemNotify:
+		m.controller.SetNotify(!m.controller.Notify())
+		m.refresh()
 	case itemQuit:
 		m.controller.Quit()
+	default:
+		err = m.act(item)
 	}
 	if err != nil {
-		m.logger.Error("menubar: menu action failed", "item", int(kind), "err", err)
+		m.logger.Error("menubar: menu action failed", "item", int(item.Kind), "err", err)
 	}
+}
+
+// act runs the menu items that call a fallible Controller method, so onClick
+// stays small enough to read.
+func (m *MenuBar) act(item menuItem) error {
+	switch item.Kind {
+	case itemStart:
+		return m.controller.Start(item.Preset)
+	case itemLoaf:
+		return m.controller.Pause()
+	case itemWake:
+		return m.controller.Resume()
+	case itemHop:
+		return m.controller.Skip()
+	case itemStop:
+		return m.controller.Stop()
+	case itemAbout:
+		return m.controller.OpenDocs()
+	}
+	return nil
+}
+
+// refresh redraws after a change no machine event reports, such as a toggle.
+func (m *MenuBar) refresh() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.render()
 }
