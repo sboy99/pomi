@@ -1,0 +1,21 @@
+version: "2"
+linters:
+  enable:
+    - revive
+    - gocyclo
+    - funlen
+    - errcheck
+    - govet
+    - staticcheck
+    - unused
+    - misspell
+  settings:
+    gocyclo:
+      min-complexity: 10
+    funlen:
+      lines: 40
+      statements: 30
+formatters:
+  enable:
+    - gofmt
+    - goimports
