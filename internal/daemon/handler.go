@@ -40,6 +40,12 @@ type Daemon struct {
 	last    *machine.State
 	// menu, when set, listens to every session and keeps the daemon alive.
 	menu MenuBar
+	// sound and notifications are the run-time switches every session reads;
+	// the menu flips them and they last until the daemon exits.
+	sound         *config.AtomicSwitch
+	notifications *config.AtomicSwitch
+	// open opens a URL in the default browser.
+	open func(url string) error
 
 	// shutdown closes when a shutdown request arrives.
 	shutdown     chan struct{}
@@ -59,6 +65,10 @@ func New(factory SessionFactory, logger bus.Listener[machine.Event], log EventLo
 		log:      log,
 		shutdown: make(chan struct{}),
 		activity: make(chan struct{}, 1),
+
+		sound:         config.NewSwitch(true),
+		notifications: config.NewSwitch(true),
+		open:          openInBrowser,
 	}
 }
 
@@ -122,6 +132,7 @@ func (d *Daemon) launch(settings machine.Settings, options config.Options) (r *r
 	if d.current != nil {
 		return nil, d.alreadyRunning(d.current), false
 	}
+	options.Sound, options.Notifications = d.sound, d.notifications
 	rec := newRecorder()
 	extra := []bus.Listener[machine.Event]{rec}
 	if d.logger != nil {

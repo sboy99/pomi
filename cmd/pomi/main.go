@@ -12,6 +12,7 @@ import (
 	"github.com/sboy99/pomi/internal/app"
 	"github.com/sboy99/pomi/internal/cli"
 	"github.com/sboy99/pomi/internal/clock"
+	"github.com/sboy99/pomi/internal/config"
 	"github.com/sboy99/pomi/internal/daemon"
 	"github.com/sboy99/pomi/internal/ipc"
 	"github.com/sboy99/pomi/internal/menubar"
@@ -60,18 +61,23 @@ func runDaemon(ctx context.Context, noMenuBar bool) error {
 	}
 	defer func() { _ = logger.Close() }()
 	d := daemon.New(daemon.NewAppFactory(), logger, logger.Diagnostics(nil))
+	settings, err := config.LoadMenuBar(config.MenuBarPath(home, os.Getenv), os.Getenv)
+	if err != nil {
+		return err
+	}
 	opts := daemon.Options{SocketPath: ipc.SocketPath(), LockPath: ipc.LockPath()}
-	if !noMenuBar && menubar.Available() {
-		opts.MenuBar = newMenuBar(logger.Diagnostics(nil))
+	if !noMenuBar && settings.Enabled && menubar.Available() {
+		opts.MenuBar = newMenuBar(logger.Diagnostics(nil), settings)
 	}
 	return d.Run(ctx, opts)
 }
 
 // newMenuBar returns the menu bar factory for the daemon: the real menu bar,
-// warning in the last seconds of each phase as each session's settings say.
-func newMenuBar(log daemon.EventLogger) func(menubar.Controller) daemon.MenuBar {
+// shaped by the [menubar] settings and warning as each session's settings say.
+func newMenuBar(log daemon.EventLogger, settings config.MenuBar) func(menubar.Controller) daemon.MenuBar {
+	opts := menubar.Options{MinWidth: settings.MinWidth, ShowTime: settings.ShowTime, WarnFace: settings.WarnFace}
 	return func(c menubar.Controller) daemon.MenuBar {
-		return menubar.New(c, clock.NewReal(), slog.New(slog.NewTextHandler(logWriter{log}, nil)))
+		return menubar.New(c, clock.NewReal(), slog.New(slog.NewTextHandler(logWriter{log}, nil)), opts)
 	}
 }
 

@@ -2,33 +2,64 @@ package menubar
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/sboy99/pomi/internal/machine"
 )
 
-const (
-	bellPrefix   = "🔔 "
-	pausedSuffix = " ⏸"
-	doneTitle    = "Done"
-)
+// DefaultMinWidth is the default minimum title width in characters. The
+// longest title, "-_- 99:59", is 9, so the item does not jump as digits change.
+const DefaultMinWidth = 10
 
-// titleFor returns the menu bar title for state. In the last warn of a
-// running phase it is prefixed with a bell. A zero warn never shows the bell.
-func titleFor(state machine.State, warn time.Duration) string {
-	switch state.Status {
-	case machine.StatusRunning:
-		clock := formatRemaining(state.Remaining)
-		if warn > 0 && wholeSeconds(state.Remaining) <= wholeSeconds(warn) {
-			return bellPrefix + clock
-		}
-		return clock
-	case machine.StatusPaused:
-		return formatRemaining(state.Remaining) + pausedSuffix
-	case machine.StatusDone:
-		return doneTitle
+// Options shapes the menu bar title. The zero value is not useful; start
+// from DefaultOptions.
+type Options struct {
+	// MinWidth pads the title on the right with spaces up to this many
+	// characters. A longer title is never cut.
+	MinWidth int
+	// ShowTime shows the countdown next to the face; false shows the face only.
+	ShowTime bool
+	// WarnFace swaps in the warning face during the last Warn of a running phase.
+	WarnFace bool
+}
+
+// DefaultOptions returns the options a fresh install uses.
+func DefaultOptions() Options {
+	return Options{MinWidth: DefaultMinWidth, ShowTime: true, WarnFace: true}
+}
+
+// titleFor returns the menu bar title for state: the face, a space, then the
+// time. Padding is plain ASCII spaces; if macOS trims them in the title, pad
+// on the left with a non-breaking space instead.
+func titleFor(state machine.State, opts Options) string {
+	face := faceFor(state)
+	if opts.WarnFace && inWarnWindow(state) {
+		face = FaceWarn
 	}
-	return ""
+	if !opts.ShowTime {
+		return face.String()
+	}
+	title := face.String()
+	if hasTime(state) {
+		title += " " + formatRemaining(state.Remaining)
+	}
+	if n := opts.MinWidth - len(title); n > 0 {
+		title += strings.Repeat(" ", n)
+	}
+	return title
+}
+
+// hasTime reports whether state has a countdown worth showing.
+func hasTime(state machine.State) bool {
+	return state.Status == machine.StatusRunning || state.Status == machine.StatusPaused
+}
+
+// inWarnWindow reports whether a running phase is in its last Warn. A paused
+// phase never is, and a zero Warn turns the window off.
+func inWarnWindow(state machine.State) bool {
+	return state.Status == machine.StatusRunning && state.Warn > 0 &&
+		wholeSeconds(state.Remaining) <= wholeSeconds(state.Warn)
 }
 
 // wholeSeconds rounds d up to whole seconds, as a countdown shows it.

@@ -16,9 +16,9 @@ func newTray() tray { return unavailableTray{} }
 // unavailableTray is the tray used until a platform provides one.
 type unavailableTray struct{}
 
-func (unavailableTray) Run(func(), func(itemKind)) error { return errNoTray }
-func (unavailableTray) SetIcon(Icon)                     {}
+func (unavailableTray) Run(func(), func(menuItem)) error { return errNoTray }
 func (unavailableTray) SetTitle(string)                  {}
 func (unavailableTray) SetMenu(menuModel)                {}
 func (unavailableTray) SetLabel(int, string)             {}
+func (unavailableTray) SetChecked(int, bool)             {}
 func (unavailableTray) Quit()                            {}

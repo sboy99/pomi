@@ -3,6 +3,7 @@ package menubar
 import (
 	"fmt"
 
+	"github.com/sboy99/pomi/internal/config"
 	"github.com/sboy99/pomi/internal/machine"
 )
 
@@ -17,6 +18,10 @@ const (
 	itemLoaf
 	itemWake
 	itemHop
+	itemStop
+	itemMute
+	itemNotify
+	itemAbout
 	itemQuit
 )
 
@@ -25,36 +30,63 @@ type menuItem struct {
 	Kind    itemKind
 	Label   string
 	Enabled bool
+	Checked bool
+	// Preset is the preset a Start row begins; zero for every other row.
+	Preset machine.Preset
 }
 
 // menuModel is the ordered list of rows for a session state.
 type menuModel []menuItem
 
+// toggles holds the run-time switches the menu shows with a check mark.
+type toggles struct {
+	Muted  bool
+	Notify bool
+}
+
 var (
 	separatorItem = menuItem{Kind: itemSeparator}
+	aboutItem     = menuItem{Kind: itemAbout, Label: "About Pomi", Enabled: true}
 	quitItem      = menuItem{Kind: itemQuit, Label: "Quit Pomi", Enabled: true}
 )
 
-// newMenuModel returns the menu to show for s.
-func newMenuModel(s machine.State) menuModel {
+// newMenuModel returns the menu to show for s with the toggles' check marks.
+func newMenuModel(s machine.State, t toggles) menuModel {
+	tail := menuModel{
+		{Kind: itemMute, Label: "Mute sounds", Enabled: true, Checked: t.Muted},
+		{Kind: itemNotify, Label: "Notifications", Enabled: true, Checked: t.Notify},
+		separatorItem,
+		aboutItem,
+		quitItem,
+	}
 	if s.Status != machine.StatusRunning && s.Status != machine.StatusPaused {
-		return menuModel{
-			{Kind: itemStart, Label: "Start", Enabled: true},
-			separatorItem,
-			quitItem,
-		}
+		head := menuModel{startItem(config.MoodKitten), startItem(config.MoodTiger), separatorItem}
+		return append(head, tail...)
 	}
 	toggle := menuItem{Kind: itemLoaf, Label: "Loaf", Enabled: true}
 	if s.Status == machine.StatusPaused {
 		toggle = menuItem{Kind: itemWake, Label: "Wake", Enabled: true}
 	}
-	return menuModel{
+	head := menuModel{
 		{Kind: itemLabel, Label: progressLabel(s)},
 		separatorItem,
 		toggle,
 		{Kind: itemHop, Label: "Hop", Enabled: !isLastPhase(s)},
+		{Kind: itemStop, Label: "Stop", Enabled: true},
 		separatorItem,
-		quitItem,
+	}
+	return append(head, tail...)
+}
+
+// startItem builds the Start row for a mood; its label comes from the mood's
+// configured preset so it never drifts from the real lengths.
+func startItem(m config.Mood) menuItem {
+	p := m.Preset()
+	return menuItem{
+		Kind:    itemStart,
+		Label:   fmt.Sprintf("Start %-6s  %d / %d", m, int(p.Focus.Minutes()), int(p.Break.Minutes())),
+		Enabled: true,
+		Preset:  p,
 	}
 }
 

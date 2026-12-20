@@ -7,8 +7,8 @@ Go module `github.com/sboy99/pomi` (Go 1.27). Early stage: some packages may sti
 ```
 AGENTS.md                   project context (CLAUDE.md imports it)
 cmd/pomi/                   binary entrypoint
-assets/hq/                  source art for icons (do not edit)
-scripts/icons.sh            rebuilds internal/menubar/assets from assets/hq
+assets/hq/                  source art (do not edit)
+docs/menubar.md             user page for the menu bar
 internal/                   packages (app, bus, cli, clock, config, daemon, ipc, machine, menubar, notify, sound, view, wording)
 Makefile                    build, test, lint, fmt, check
 .golangci.yml               lint config

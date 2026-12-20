@@ -168,3 +168,17 @@ func TestRunReturnsNilWhenContextCancelled(t *testing.T) {
 		t.Fatalf("Run after cancel = %v, want nil", err)
 	}
 }
+
+func TestSoundSwitchOffSilencesBell(t *testing.T) {
+	o := runAndStop(t, config.Options{Sound: config.NewSwitch(false)})
+	if got := o.player.count(); got != 0 {
+		t.Fatalf("bell played %d sounds with the sound switch off", got)
+	}
+}
+
+func TestNotificationSwitchOffSilencesMessenger(t *testing.T) {
+	o := runAndStop(t, config.Options{Notifications: config.NewSwitch(false)})
+	if got := o.notifier.count(); got != 0 {
+		t.Fatalf("messenger showed %d notifications with the switch off", got)
+	}
+}

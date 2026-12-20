@@ -1,11 +1,17 @@
 package sound
 
-import "github.com/sboy99/pomi/internal/machine"
+import (
+	"github.com/sboy99/pomi/internal/config"
+	"github.com/sboy99/pomi/internal/machine"
+)
 
 // BellOptions configures a Bell.
 type BellOptions struct {
 	// Hush silences the Bell entirely.
 	Hush bool
+	// Switch, if set, is checked before each sound; off silences the Bell
+	// until it is turned on again. Nil means always on.
+	Switch config.Switch
 	// OnError, if set, receives playback errors. They are never fatal.
 	OnError func(error)
 }
@@ -21,9 +27,10 @@ func NewBell(player Player, opts BellOptions) *Bell {
 	return &Bell{player: player, opts: opts}
 }
 
-// OnEvent plays the sound mapped to e, if any, unless the Bell is hushed.
+// OnEvent plays the sound mapped to e, if any, unless the Bell is hushed or its
+// switch is off.
 func (b *Bell) OnEvent(e machine.Event) {
-	if b.opts.Hush {
+	if b.opts.Hush || !config.IsOn(b.opts.Switch) {
 		return
 	}
 	s, ok := soundFor(e)

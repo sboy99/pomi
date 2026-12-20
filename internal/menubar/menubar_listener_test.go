@@ -19,12 +19,12 @@ var _ bus.Listener[machine.Event] = (*MenuBar)(nil)
 // fakeTray records every call made to it and never touches the real menu bar.
 type fakeTray struct {
 	mu      sync.Mutex
-	icons   []Icon
 	titles  []string
 	menus   []menuModel
 	labels  []labelUpdate
+	checks  []checkUpdate
 	quits   int
-	onClick func(itemKind)
+	onClick func(menuItem)
 	ready   chan struct{}
 	stop    chan struct{}
 	runErr  error
@@ -35,7 +35,7 @@ func newFakeTray() *fakeTray {
 	return &fakeTray{ready: make(chan struct{}), stop: make(chan struct{})}
 }
 
-func (f *fakeTray) Run(onReady func(), onClick func(itemKind)) error {
+func (f *fakeTray) Run(onReady func(), onClick func(menuItem)) error {
 	f.mu.Lock()
 	f.onClick = onClick
 	f.runs++
@@ -49,7 +49,6 @@ func (f *fakeTray) Run(onReady func(), onClick func(itemKind)) error {
 	return nil
 }
 
-func (f *fakeTray) SetIcon(i Icon) { f.mu.Lock(); f.icons = append(f.icons, i); f.mu.Unlock() }
 func (f *fakeTray) SetTitle(t string) {
 	f.mu.Lock()
 	f.titles = append(f.titles, t)
@@ -60,6 +59,17 @@ func (f *fakeTray) SetLabel(i int, l string) {
 	f.mu.Lock()
 	f.labels = append(f.labels, labelUpdate{i, l})
 	f.mu.Unlock()
+}
+
+func (f *fakeTray) SetChecked(i int, c bool) {
+	f.mu.Lock()
+	f.checks = append(f.checks, checkUpdate{i, c})
+	f.mu.Unlock()
+}
+
+type checkUpdate struct {
+	index   int
+	checked bool
 }
 
 type labelUpdate struct {
@@ -78,23 +88,41 @@ func (f *fakeTray) Quit() {
 	}
 }
 
-func (f *fakeTray) snapshot() (icons []Icon, titles []string, menus int) {
+func (f *fakeTray) snapshot() (titles []string, menus int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return append([]Icon(nil), f.icons...), append([]string(nil), f.titles...), len(f.menus)
+	return append([]string(nil), f.titles...), len(f.menus)
 }
 
-func (f *fakeTray) click(k itemKind) {
+// lastMenu returns the most recent menu written to the tray.
+func (f *fakeTray) lastMenu() menuModel {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.menus[len(f.menus)-1]
+}
+
+// click clicks the first row of kind in the latest menu.
+func (f *fakeTray) click(kind itemKind) {
 	f.mu.Lock()
 	cb := f.onClick
+	var row menuItem
+	for _, r := range f.menus[len(f.menus)-1] {
+		if r.Kind == kind {
+			row = r
+			break
+		}
+	}
 	f.mu.Unlock()
-	cb(k)
+	cb(row)
 }
 
 type fakeController struct {
-	mu    sync.Mutex
-	calls []string
-	err   error
+	mu     sync.Mutex
+	calls  []string
+	err    error
+	muted  bool
+	notify bool
+	preset machine.Preset
 }
 
 func (c *fakeController) rec(n string) error {
@@ -103,11 +131,31 @@ func (c *fakeController) rec(n string) error {
 	c.calls = append(c.calls, n)
 	return c.err
 }
-func (c *fakeController) Start() error  { return c.rec("start") }
-func (c *fakeController) Pause() error  { return c.rec("pause") }
-func (c *fakeController) Resume() error { return c.rec("resume") }
-func (c *fakeController) Skip() error   { return c.rec("skip") }
-func (c *fakeController) Quit()         { _ = c.rec("quit") }
+
+func (c *fakeController) Start(p machine.Preset) error {
+	c.mu.Lock()
+	c.preset = p
+	c.mu.Unlock()
+	return c.rec("start")
+}
+func (c *fakeController) Pause() error    { return c.rec("pause") }
+func (c *fakeController) Resume() error   { return c.rec("resume") }
+func (c *fakeController) Skip() error     { return c.rec("skip") }
+func (c *fakeController) Stop() error     { return c.rec("stop") }
+func (c *fakeController) OpenDocs() error { return c.rec("docs") }
+func (c *fakeController) Quit()           { _ = c.rec("quit") }
+func (c *fakeController) Muted() bool     { c.mu.Lock(); defer c.mu.Unlock(); return c.muted }
+func (c *fakeController) Notify() bool    { c.mu.Lock(); defer c.mu.Unlock(); return c.notify }
+func (c *fakeController) SetMuted(on bool) {
+	c.mu.Lock()
+	c.muted = on
+	c.mu.Unlock()
+}
+func (c *fakeController) SetNotify(on bool) {
+	c.mu.Lock()
+	c.notify = on
+	c.mu.Unlock()
+}
 func (c *fakeController) got() []string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -133,7 +181,7 @@ func start(t *testing.T) *harness {
 		done: make(chan error, 1),
 	}
 	logger := slog.New(slog.NewTextHandler(h.logs, nil))
-	h.mb = newMenuBar(h.tray, h.ctl, h.clk, logger)
+	h.mb = newMenuBar(h.tray, h.ctl, h.clk, logger, DefaultOptions())
 	go func() { h.done <- h.mb.Run() }()
 	<-h.tray.ready
 	t.Cleanup(h.mb.Close)
@@ -144,24 +192,25 @@ func ev(kind machine.EventKind, s machine.State) machine.Event {
 	return machine.Event{Kind: kind, State: s}
 }
 
+func lastTitle(h *harness) string {
+	titles, _ := h.tray.snapshot()
+	return titles[len(titles)-1]
+}
+
 func TestRunWritesIdleOnReady(t *testing.T) {
 	h := start(t)
-	icons, titles, menus := h.tray.snapshot()
-	if len(icons) != 1 || icons[0] != IconIdle || len(titles) != 1 || titles[0] != "" || menus != 1 {
-		t.Errorf("got icons=%v titles=%q menus=%d", icons, titles, menus)
+	titles, menus := h.tray.snapshot()
+	if len(titles) != 1 || titles[0] != pad("o_o") || menus != 1 {
+		t.Errorf("got titles=%q menus=%d", titles, menus)
 	}
 }
 
-func TestSecondPassedUpdatesTitleOnly(t *testing.T) {
+func TestSecondPassedUpdatesTitle(t *testing.T) {
 	h := start(t)
 	h.mb.OnEvent(ev(machine.EventPhaseStarted, running(machine.PhaseFocus, 25*time.Minute)))
 	h.mb.OnEvent(ev(machine.EventSecondPassed, running(machine.PhaseFocus, 25*time.Minute-time.Second)))
-	icons, titles, _ := h.tray.snapshot()
-	if len(icons) != 2 || icons[1] != IconFocus {
-		t.Errorf("icons = %v, want idle then focus once", icons)
-	}
-	if got := titles[len(titles)-1]; got != "24:59" {
-		t.Errorf("title = %q, want 24:59", got)
+	if got := lastTitle(h); got != pad("0_0 24:59") {
+		t.Errorf("title = %q, want 0_0 24:59", got)
 	}
 }
 
@@ -170,20 +219,29 @@ func TestUnchangedValuesAreNotRewritten(t *testing.T) {
 	s := running(machine.PhaseFocus, time.Minute)
 	h.mb.OnEvent(ev(machine.EventPhaseStarted, s))
 	h.mb.OnEvent(ev(machine.EventCueFired, s))
-	icons, titles, menus := h.tray.snapshot()
-	if len(icons) != 2 || len(titles) != 2 || menus != 2 {
-		t.Errorf("icons=%v titles=%q menus=%d, want no repeat writes", icons, titles, menus)
+	titles, menus := h.tray.snapshot()
+	if len(titles) != 2 || menus != 2 {
+		t.Errorf("titles=%q menus=%d, want no repeat writes", titles, menus)
 	}
 }
 
-func TestPauseChangesIcon(t *testing.T) {
+func TestPauseShowsPausedFace(t *testing.T) {
 	h := start(t)
 	s := running(machine.PhaseFocus, time.Minute)
 	h.mb.OnEvent(ev(machine.EventPhaseStarted, s))
 	h.mb.OnEvent(ev(machine.EventPaused, withStatus(s, machine.StatusPaused)))
-	icons, titles, _ := h.tray.snapshot()
-	if icons[len(icons)-1] != IconPaused || titles[len(titles)-1] != "1:00 ⏸" {
-		t.Errorf("icons=%v titles=%q", icons, titles)
+	if got := lastTitle(h); got != pad("o_0 1:00") {
+		t.Errorf("title = %q", got)
+	}
+}
+
+func TestWarnFaceFollowsStateWarn(t *testing.T) {
+	h := start(t)
+	s := running(machine.PhaseFocus, 8*time.Second)
+	s.Warn = 10 * time.Second
+	h.mb.OnEvent(ev(machine.EventSecondPassed, s))
+	if got := lastTitle(h); got != pad("O_O 0:08") {
+		t.Errorf("title = %q, want warn face", got)
 	}
 }
 
@@ -192,20 +250,19 @@ func TestDoneRevertsToIdleAfterFiveSeconds(t *testing.T) {
 	s := running(machine.PhaseBreak, 0)
 	h.mb.OnEvent(ev(machine.EventPhaseStarted, running(machine.PhaseFocus, time.Minute)))
 	h.mb.OnEvent(ev(machine.EventSessionEnded, withStatus(s, machine.StatusDone)))
-	icons, titles, _ := h.tray.snapshot()
-	if icons[len(icons)-1] != IconDone || titles[len(titles)-1] != "Done" {
-		t.Fatalf("icons=%v titles=%q, want done", icons, titles)
+	if got := lastTitle(h); got != pad("^_^") {
+		t.Fatalf("title = %q, want done face", got)
 	}
 	h.clk.BlockUntil(1)
 	h.clk.Advance(doneDuration - time.Nanosecond)
-	if i, _, _ := h.tray.snapshot(); i[len(i)-1] != IconDone {
+	if got := lastTitle(h); got != pad("^_^") {
 		t.Fatal("reverted too early")
 	}
 	h.clk.Advance(time.Nanosecond)
-	waitFor(t, func() bool {
-		i, ti, _ := h.tray.snapshot()
-		return i[len(i)-1] == IconIdle && ti[len(ti)-1] == ""
-	})
+	waitFor(t, func() bool { titles, _ := h.tray.snapshot(); return titles[len(titles)-1] == pad("o_o") })
+	if m := h.tray.lastMenu(); m[0].Kind != itemStart {
+		t.Errorf("menu after done = %+v, want idle menu with Start", m)
+	}
 }
 
 func TestNewSessionCancelsDoneRevert(t *testing.T) {
@@ -215,21 +272,80 @@ func TestNewSessionCancelsDoneRevert(t *testing.T) {
 	h.mb.OnEvent(ev(machine.EventPhaseStarted, running(machine.PhaseFocus, time.Minute)))
 	h.clk.Advance(doneDuration)
 	time.Sleep(20 * time.Millisecond) // negative check: nothing should change
-	i, _, _ := h.tray.snapshot()
-	if i[len(i)-1] != IconFocus {
-		t.Errorf("icons=%v, want focus kept", i)
+	if got := lastTitle(h); got != pad("0_0 1:00") {
+		t.Errorf("title = %q, want focus kept", got)
 	}
 }
 
-func TestMenuClicksReachController(t *testing.T) {
+func TestStoppedSessionReturnsToIdleAtOnce(t *testing.T) {
 	h := start(t)
-	for _, k := range []itemKind{itemStart, itemLoaf, itemWake, itemHop, itemQuit} {
+	h.mb.OnEvent(ev(machine.EventPhaseStarted, running(machine.PhaseFocus, time.Minute)))
+	e := ev(machine.EventSessionEnded, withStatus(running(machine.PhaseFocus, time.Minute), machine.StatusDone))
+	e.Stopped = true
+	h.mb.OnEvent(e)
+	if got := lastTitle(h); got != pad("o_o") {
+		t.Errorf("title = %q, want idle", got)
+	}
+}
+
+func TestEveryMenuItemReachesController(t *testing.T) {
+	h := start(t)
+	h.tray.click(itemStart) // idle menu: first Start row is kitten
+	h.mb.OnEvent(ev(machine.EventPhaseStarted, running(machine.PhaseFocus, time.Minute)))
+	for _, k := range []itemKind{itemLoaf, itemHop, itemStop, itemAbout, itemQuit} {
 		h.tray.click(k)
 	}
-	want := []string{"start", "pause", "resume", "skip", "quit"}
-	got := h.ctl.got()
-	if strings.Join(got, ",") != strings.Join(want, ",") {
-		t.Errorf("calls = %v, want %v", got, want)
+	h.mb.OnEvent(ev(machine.EventPaused, withStatus(running(machine.PhaseFocus, time.Minute), machine.StatusPaused)))
+	h.tray.click(itemWake)
+	want := "start,pause,skip,stop,docs,quit,resume"
+	if got := strings.Join(h.ctl.got(), ","); got != want {
+		t.Errorf("calls = %s, want %s", got, want)
+	}
+}
+
+func TestStartItemsStartTheirPreset(t *testing.T) {
+	h := start(t)
+	menu := h.tray.lastMenu()
+	for _, want := range []machine.Preset{machine.PresetShort, machine.PresetLong} {
+		for _, row := range menu {
+			if row.Kind == itemStart && row.Preset == want {
+				h.tray.onClick(row)
+			}
+		}
+		if h.ctl.preset != want {
+			t.Errorf("Start got preset %+v, want %+v", h.ctl.preset, want)
+		}
+	}
+}
+
+func TestMuteToggleFlipsSwitchAndCheckMarkInPlace(t *testing.T) {
+	h := start(t)
+	_, menusBefore := h.tray.snapshot()
+	h.tray.click(itemMute)
+	if !h.ctl.Muted() {
+		t.Fatal("first click should mute")
+	}
+	h.tray.mu.Lock()
+	checks := append([]checkUpdate(nil), h.tray.checks...)
+	h.tray.mu.Unlock()
+	if len(checks) != 1 || !checks[0].checked {
+		t.Errorf("checks = %v, want one check on", checks)
+	}
+	if _, menusAfter := h.tray.snapshot(); menusAfter != menusBefore {
+		t.Error("toggle rebuilt the menu")
+	}
+	h.tray.click(itemMute)
+	if h.ctl.Muted() {
+		t.Error("second click should unmute")
+	}
+}
+
+func TestNotifyToggleFlipsSwitch(t *testing.T) {
+	h := start(t)
+	h.ctl.SetNotify(true)
+	h.tray.click(itemNotify)
+	if h.ctl.Notify() {
+		t.Error("click should turn notifications off")
 	}
 }
 
@@ -237,6 +353,7 @@ func TestControllerErrorIsLoggedNotFatal(t *testing.T) {
 	h := start(t)
 	h.ctl.err = errors.New("boom")
 	h.tray.click(itemStart)
+	h.tray.click(itemAbout)
 	if !strings.Contains(h.logs.String(), "boom") {
 		t.Errorf("log = %q, want error logged", h.logs.String())
 	}
@@ -258,7 +375,7 @@ func TestCloseStopsTrayAndRun(t *testing.T) {
 func TestRunReturnsTrayError(t *testing.T) {
 	tr := newFakeTray()
 	tr.runErr = errors.New("no tray")
-	mb := newMenuBar(tr, &fakeController{}, clock.NewFake(time.Unix(0, 0)), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	mb := newMenuBar(tr, &fakeController{}, clock.NewFake(time.Unix(0, 0)), slog.New(slog.NewTextHandler(io.Discard, nil)), DefaultOptions())
 	if err := mb.Run(); err == nil {
 		t.Error("want error")
 	}
@@ -278,9 +395,9 @@ func waitFor(t *testing.T, cond func() bool) {
 func TestSecondPassedUpdatesLabelWithoutRebuildingMenu(t *testing.T) {
 	h := start(t)
 	h.mb.OnEvent(ev(machine.EventPhaseStarted, running(machine.PhaseFocus, 25*time.Minute)))
-	_, _, before := h.tray.snapshot()
+	_, before := h.tray.snapshot()
 	h.mb.OnEvent(ev(machine.EventSecondPassed, running(machine.PhaseFocus, 25*time.Minute-time.Second)))
-	_, _, after := h.tray.snapshot()
+	_, after := h.tray.snapshot()
 	if after != before {
 		t.Errorf("SetMenu calls = %d, want %d (label-only change)", after, before)
 	}
@@ -295,39 +412,16 @@ func TestStructureChangeStillRebuildsMenu(t *testing.T) {
 	h := start(t)
 	s := running(machine.PhaseFocus, time.Minute)
 	h.mb.OnEvent(ev(machine.EventPhaseStarted, s))
-	_, _, before := h.tray.snapshot()
+	_, before := h.tray.snapshot()
 	h.mb.OnEvent(ev(machine.EventPaused, withStatus(s, machine.StatusPaused)))
-	if _, _, after := h.tray.snapshot(); after != before+1 {
+	if _, after := h.tray.snapshot(); after != before+1 {
 		t.Errorf("SetMenu calls = %d, want %d", after, before+1)
-	}
-}
-
-func TestStoppedSessionReturnsToIdleAtOnce(t *testing.T) {
-	h := start(t)
-	h.mb.OnEvent(ev(machine.EventPhaseStarted, running(machine.PhaseFocus, time.Minute)))
-	e := ev(machine.EventSessionEnded, withStatus(running(machine.PhaseFocus, time.Minute), machine.StatusDone))
-	e.Stopped = true
-	h.mb.OnEvent(e)
-	icons, titles, _ := h.tray.snapshot()
-	if icons[len(icons)-1] != IconIdle || titles[len(titles)-1] != "" {
-		t.Errorf("icons=%v titles=%q, want idle", icons, titles)
-	}
-}
-
-func TestBellWindowFollowsStateWarn(t *testing.T) {
-	h := start(t)
-	s := running(machine.PhaseFocus, 8*time.Second)
-	s.Warn = 10 * time.Second
-	h.mb.OnEvent(ev(machine.EventSecondPassed, s))
-	_, titles, _ := h.tray.snapshot()
-	if got := titles[len(titles)-1]; got != "🔔 0:08" {
-		t.Errorf("title = %q, want bell", got)
 	}
 }
 
 func TestCloseBeforeRunMakesRunReturn(t *testing.T) {
 	tr := newFakeTray()
-	mb := newMenuBar(tr, &fakeController{}, clock.NewFake(time.Unix(0, 0)), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	mb := newMenuBar(tr, &fakeController{}, clock.NewFake(time.Unix(0, 0)), slog.New(slog.NewTextHandler(io.Discard, nil)), DefaultOptions())
 	mb.Close()
 	done := make(chan error, 1)
 	go func() { done <- mb.Run() }()

@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/sboy99/pomi/internal/config"
 	"github.com/sboy99/pomi/internal/machine"
 )
 
@@ -107,4 +108,28 @@ func TestBellToleratesNilOnError(_ *testing.T) {
 	bell := NewBell(&recordingPlayer{err: errors.New("boom")}, BellOptions{})
 
 	bell.OnEvent(cue(machine.CueStart)) // must not panic
+}
+
+func TestBellSwitchOffIsSilent(t *testing.T) {
+	p := &recordingPlayer{}
+	sw := config.NewSwitch(false)
+	bell := NewBell(p, BellOptions{Switch: sw})
+
+	bell.OnEvent(cue(machine.CueWarn))
+	if len(p.played) != 0 {
+		t.Fatalf("played %v with the switch off", p.played)
+	}
+	sw.Set(true)
+	bell.OnEvent(cue(machine.CueWarn))
+	if !slices.Equal(p.played, []Sound{Ping}) {
+		t.Errorf("played %v after turning the switch on, want [Ping]", p.played)
+	}
+}
+
+func TestBellSwitchOnPlaysAsBefore(t *testing.T) {
+	p := &recordingPlayer{}
+	NewBell(p, BellOptions{Switch: config.NewSwitch(true)}).OnEvent(cue(machine.CueStart))
+	if !slices.Equal(p.played, []Sound{Chime}) {
+		t.Errorf("played %v, want [Chime]", p.played)
+	}
 }
