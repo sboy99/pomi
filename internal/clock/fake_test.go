@@ -24,7 +24,7 @@ func TestFakeWaitersFireInDeadlineOrder(t *testing.T) {
 	}
 }
 
-func TestFakeDeliversInDeadlineOrderAcrossAdvances(t *testing.T) {
+func TestFakeAdvanceLeavesFutureWaitersPending(t *testing.T) {
 	f := clock.NewFake(start)
 	a := f.After(3 * time.Second)
 	b := f.After(7 * time.Second)
@@ -88,29 +88,52 @@ func TestFakeFiringNeverBlocksWhenUnread(t *testing.T) {
 	}
 }
 
-func TestFakeBlockUntilReturnsOnceRegistered(_ *testing.T) {
+func TestFakeBlockUntilReturnsOnceRegistered(t *testing.T) {
 	f := clock.NewFake(start)
 	done := make(chan struct{})
 	go func() {
 		f.BlockUntil(2)
 		close(done)
 	}()
-	f.After(time.Second)
-	f.After(time.Second)
+	first := f.After(time.Second)
+	second := f.After(time.Second)
 	<-done
+
+	f.Advance(time.Second)
+	for name, ch := range map[string]<-chan time.Time{"first": first, "second": second} {
+		select {
+		case <-ch:
+		default:
+			t.Errorf("%s waiter did not fire after BlockUntil returned", name)
+		}
+	}
 }
 
-func TestFakeConcurrentAfterAndAdvance(_ *testing.T) {
+func TestFakeConcurrentAfterAndAdvance(t *testing.T) {
+	const iterations = 100
 	f := clock.NewFake(start)
 	done := make(chan struct{})
 	go func() {
-		for range 100 {
+		for range iterations {
 			f.Advance(time.Millisecond)
 		}
 		close(done)
 	}()
-	for range 100 {
-		f.After(time.Millisecond)
+	channels := make([]<-chan time.Time, 0, iterations)
+	for range iterations {
+		channels = append(channels, f.After(time.Millisecond))
 	}
 	<-done
+
+	f.Advance(time.Millisecond)
+	for i, ch := range channels {
+		select {
+		case <-ch:
+		default:
+			t.Errorf("waiter %d never fired", i)
+		}
+	}
+	if want := start.Add((iterations + 1) * time.Millisecond); !f.Now().Equal(want) {
+		t.Errorf("Now = %v, want %v", f.Now(), want)
+	}
 }

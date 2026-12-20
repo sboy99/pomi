@@ -7,16 +7,25 @@ import (
 	"github.com/sboy99/pomi/internal/clock"
 )
 
-func TestRealNowIsCurrentAndAfterNonPositiveFires(t *testing.T) {
-	var c clock.Clock = clock.NewReal()
+const realFireTimeout = 5 * time.Second
+
+func TestRealNowIsWithinCallBounds(t *testing.T) {
+	c := clock.NewReal()
 	before := time.Now()
 	got := c.Now()
-	if got.Before(before) || got.After(time.Now()) {
-		t.Fatalf("Now %v outside bounds", got)
+	after := time.Now()
+	if got.Before(before) || got.After(after) {
+		t.Fatalf("Now %v outside [%v, %v]", got, before, after)
 	}
-	select {
-	case <-c.After(0):
-	case <-time.After(5 * time.Second):
-		t.Fatal("After(0) did not fire")
+}
+
+func TestRealAfterNonPositiveFires(t *testing.T) {
+	c := clock.NewReal()
+	for _, d := range []time.Duration{0, -time.Second} {
+		select {
+		case <-c.After(d):
+		case <-time.After(realFireTimeout):
+			t.Fatalf("After(%v) did not fire", d)
+		}
 	}
 }

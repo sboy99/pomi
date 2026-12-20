@@ -15,7 +15,8 @@ func (Real) Now() time.Time {
 	return time.Now()
 }
 
-// After delegates to time.After; a non-positive d fires at once.
+// After delegates to time.After. A non-positive d fires promptly, but the send
+// still happens asynchronously on the runtime timer, not before After returns.
 func (Real) After(d time.Duration) <-chan time.Time {
 	return time.After(d)
 }
