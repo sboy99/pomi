@@ -72,12 +72,10 @@ type userFacing interface {
 
 // errorLine words err for stderr: user-facing messages as is, others prefixed.
 func errorLine(err error) string {
-	var ue *userError
-	if errors.As(err, &ue) {
+	if ue, ok := errors.AsType[*userError](err); ok {
 		return ue.message
 	}
-	var uf userFacing
-	if errors.As(err, &uf) {
+	if _, ok := errors.AsType[userFacing](err); ok {
 		return err.Error()
 	}
 	return msgErrorPrefix + err.Error()

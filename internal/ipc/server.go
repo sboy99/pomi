@@ -102,11 +102,9 @@ func Serve(ctx context.Context, ln net.Listener, h Handler) error {
 			}
 			return fmt.Errorf("accept: %w", err)
 		}
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			serveConn(ctx, conn, h)
-		}()
+		})
 	}
 }
 

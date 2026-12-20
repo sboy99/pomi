@@ -59,7 +59,7 @@ func TestHelpListsEachFlagOnceAndNamesAliasesInUsage(t *testing.T) {
 		if !strings.Contains(stdout, "also "+c.alias) {
 			t.Errorf("usage for %s missing %q\n%s", c.flag, "also "+c.alias, stdout)
 		}
-		for _, a := range strings.Split(c.alias, ", ") {
+		for a := range strings.SplitSeq(c.alias, ", ") {
 			if strings.Contains(stdout, a+" ") && !strings.Contains(stdout, "also "+c.alias) {
 				t.Errorf("alias %s listed as own flag", a)
 			}

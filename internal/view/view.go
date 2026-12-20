@@ -56,7 +56,8 @@ func (v *View) Render(state machine.State) {
 		if redraw {
 			b.WriteString(clearLine)
 		}
-		b.WriteString(line + "\n")
+		b.WriteString(line)
+		b.WriteByte('\n')
 	}
 	// A write failure leaves nothing to recover; the next render redraws.
 	_, _ = io.WriteString(v.out, b.String())
