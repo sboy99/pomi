@@ -49,7 +49,7 @@ func TestMessengerReportsNotifierError(t *testing.T) {
 	}
 }
 
-func TestMessengerToleratesErrorWithoutOnError(t *testing.T) {
+func TestMessengerToleratesErrorWithoutOnError(_ *testing.T) {
 	m := NewMessenger(&recordingNotifier{err: errors.New("x")}, MessengerOptions{})
 	m.OnEvent(phaseEvent(machine.PhaseFocus, time.Minute, 1, 1, time.Now()))
 }
