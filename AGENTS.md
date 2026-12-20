@@ -1,14 +1,22 @@
 # Pomi
 
-Go module `github.com/sboy99/pomi` (Go 1.27). Project is being restarted: no source code yet.
+Go module `github.com/sboy99/pomi` (Go 1.27). Early skeleton: packages are documented stubs.
 
 ## Layout
 
 ```
-AGENTS.md        project context (CLAUDE.md imports it)
-go.mod           module definition
-docs/agents/     agent skill config: issue tracker, triage labels, domain docs
+AGENTS.md                   project context (CLAUDE.md imports it)
+cmd/pomi/                   binary entrypoint
+internal/                   packages (doc.go stubs): bus, cli, clock, config, daemon, ipc, machine, menubar, notify, sound, view
+tools/gensounds/            sound asset generator
+Makefile                    build, test, lint, fmt, check
+.golangci.yml               lint config
+.github/workflows/ci.yml    CI
+docs/agents/                agent skill config: issue tracker, triage labels, domain docs
+go.mod                      module definition
 ```
+
+Verification: run `make check` (gofmt, vet, lint, race tests).
 
 Update this section as directories are added.
 
