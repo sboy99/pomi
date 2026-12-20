@@ -68,13 +68,13 @@ func (r *Runner) Run(ctx context.Context) error {
 	defer close(r.done)
 
 	m := newMachine(r)
-	over := m.begin()
-	for !over {
+	ended := m.begin()
+	for !ended {
 		select {
 		case <-m.timerC():
-			over = m.onTimer()
+			ended = m.onTimer()
 		case c := <-r.cmds:
-			over = m.handle(c)
+			ended = m.handle(c)
 		case <-ctx.Done():
 			m.abort()
 			r.final = m.snapshot()

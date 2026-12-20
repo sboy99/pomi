@@ -81,15 +81,11 @@ func startCtx(t *testing.T, ctx context.Context, rounds int) *harness {
 	return h
 }
 
-// advance moves time in one-second steps, letting the runner settle after
-// each so it re-arms its timer before the clock moves on.
+// advance moves the fake clock; Advance itself waits for the runner to act
+// on each firing, so one call may cross several phases and cues.
 func (h *harness) advance(d time.Duration) {
-	for d > 0 {
-		step := min(d, time.Second)
-		h.clk.Advance(step)
-		h.r.State()
-		d -= step
-	}
+	h.clk.Advance(d)
+	h.r.State()
 }
 
 func (h *harness) wait() error {

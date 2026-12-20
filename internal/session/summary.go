@@ -34,13 +34,13 @@ type Summary struct {
 }
 
 // withPhase returns a copy that includes a phase that ran for active time.
-func (s Summary) withPhase(kind PhaseKind, active time.Duration, natural bool) Summary {
+func (s Summary) withPhase(kind PhaseKind, active time.Duration, ranToCompletion bool) Summary {
 	if kind == PhaseBreak {
 		s.Break += active
 		return s
 	}
 	s.Focus += active
-	if natural {
+	if ranToCompletion {
 		s.Rounds++
 	}
 	return s

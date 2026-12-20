@@ -188,3 +188,29 @@ func assertReturns(t *testing.T, fn func()) {
 		t.Fatal("call did not return")
 	}
 }
+
+func TestFakeSingleAdvanceCrossesRearmingConsumer(t *testing.T) {
+	f := NewFake(epoch)
+	out := make(chan time.Time, 3)
+	go func() {
+		for i := 0; i < 3; i++ {
+			tm := f.NewTimer(10 * time.Second)
+			<-tm.C()
+			out <- f.Now()
+		}
+	}()
+	f.BlockUntil(1)
+
+	f.Advance(30 * time.Second)
+
+	for i := 1; i <= 3; i++ {
+		select {
+		case got := <-out:
+			if want := epoch.Add(time.Duration(i) * 10 * time.Second); !got.Equal(want) {
+				t.Fatalf("firing %d at %v, want %v", i, got, want)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatalf("firing %d never happened", i)
+		}
+	}
+}
