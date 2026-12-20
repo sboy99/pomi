@@ -1,17 +1,33 @@
 package view
 
-import "github.com/sboy99/pomi/internal/machine"
+// mood is the cat's expression, derived from the session state.
+type mood int
 
-// face returns the three-line cat for a phase kind, padded so the text
-// columns that follow line up.
-func face(kind machine.PhaseKind) [3]string {
-	eyes := "o.o"
-	if kind == machine.PhaseBreak {
-		eyes = "-.-"
-	}
+const (
+	moodFocus mood = iota
+	moodBreak
+	moodPaused
+	moodWarning
+)
+
+// face returns the three-line cat for a mood, padded so the text columns that
+// follow line up.
+func face(m mood) [3]string {
 	return [3]string{
 		`   /\_/\     `,
-		"  ( " + eyes + " )    ",
+		"  ( " + eyes(m) + " )    ",
 		`   > ^ <     `,
 	}
+}
+
+func eyes(m mood) string {
+	switch m {
+	case moodBreak:
+		return "-.-"
+	case moodPaused:
+		return "^.^"
+	case moodWarning:
+		return "O.O"
+	}
+	return "o.o"
 }

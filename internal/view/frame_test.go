@@ -170,3 +170,131 @@ func TestFrameRoundsPartialSecondsUp(t *testing.T) {
 		t.Errorf("line 2 = %q, want 01:00 left", got[1])
 	}
 }
+
+func pausedState() machine.State {
+	state := runningState(machine.PhaseFocus, 2, 4)
+	state.Status = machine.StatusPaused
+	state.EndsAt = time.Time{}
+	state.PausedAt = fixedNow.Add(-2 * time.Minute)
+	return state
+}
+
+func warningState(remaining time.Duration) machine.State {
+	state := runningState(machine.PhaseFocus, 2, 4)
+	state.Remaining = remaining
+	return state
+}
+
+var stateCases = []frameCase{
+	{
+		name:  "paused unicode",
+		state: pausedState(),
+		cfg:   kittenCfg,
+		style: Style{Unicode: true},
+		want: []string{
+			`   /\_/\     LOAFING · paused        life ●●○○ · kitten`,
+			`  ( ^.^ )    18:42 left, frozen      paused 2 min`,
+			`   > ^ <     space wake · s skip · q quit`,
+		},
+	},
+	{
+		name:  "paused ascii",
+		state: pausedState(),
+		cfg:   kittenCfg,
+		style: Style{},
+		want: []string{
+			`   /\_/\     LOAFING - paused        life 2/4 - kitten`,
+			`  ( ^.^ )    18:42 left, frozen      paused 2 min`,
+			`   > ^ <     space wake - s skip - q quit`,
+		},
+	},
+	{
+		name:  "paused colour paints the time grey",
+		state: pausedState(),
+		cfg:   kittenCfg,
+		style: Style{Color: true, Unicode: true},
+		want: []string{
+			`   /\_/\     LOAFING · paused        life ●●○○ · kitten`,
+			"  ( ^.^ )    \x1b[38;5;245m18:42 left, frozen\x1b[0m      paused 2 min",
+			`   > ^ <     space wake · s skip · q quit`,
+		},
+	},
+	{
+		name:  "paused for under a minute shows 0 min",
+		state: func() machine.State { s := pausedState(); s.PausedAt = fixedNow.Add(-20 * time.Second); return s }(),
+		cfg:   kittenCfg,
+		style: Style{Unicode: true},
+		want: []string{
+			`   /\_/\     LOAFING · paused        life ●●○○ · kitten`,
+			`  ( ^.^ )    18:42 left, frozen      paused 0 min`,
+			`   > ^ <     space wake · s skip · q quit`,
+		},
+	},
+	{
+		name:  "warning unicode",
+		state: warningState(30 * time.Second),
+		cfg:   kittenCfg,
+		style: Style{Unicode: true},
+		want: []string{
+			`   /\_/\     POMO · hunting          life ●●○○ · kitten`,
+			`  ( O.O )    00:30 left 🔔 30s       done at 11:04 PM`,
+			`   > ^ <     space loaf · s skip · q quit`,
+		},
+	},
+	{
+		name:  "warning ascii has no bell",
+		state: warningState(30 * time.Second),
+		cfg:   kittenCfg,
+		style: Style{},
+		want: []string{
+			`   /\_/\     POMO - hunting          life 2/4 - kitten`,
+			`  ( O.O )    00:30 left 30s          done at 11:04 PM`,
+			`   > ^ <     space loaf - s skip - q quit`,
+		},
+	},
+	{
+		name:  "warning colour paints the time yellow",
+		state: warningState(12 * time.Second),
+		cfg:   kittenCfg,
+		style: Style{Color: true, Unicode: true},
+		want: []string{
+			`   /\_/\     POMO · hunting          life ●●○○ · kitten`,
+			"  ( O.O )    \x1b[38;5;220m00:12 left 🔔 12s\x1b[0m       done at 11:04 PM",
+			`   > ^ <     space loaf · s skip · q quit`,
+		},
+	},
+	{
+		name:  "just outside the warn window stays normal",
+		state: warningState(31 * time.Second),
+		cfg:   kittenCfg,
+		style: Style{Unicode: true},
+		want: []string{
+			`   /\_/\     POMO · hunting          life ●●○○ · kitten`,
+			`  ( o.o )    00:31 left              done at 11:04 PM`,
+			`   > ^ <     space loaf · s skip · q quit`,
+		},
+	},
+	{
+		name:  "zero warn never warns",
+		state: warningState(5 * time.Second),
+		cfg:   Config{Mood: "kitten"},
+		style: Style{Unicode: true},
+		want: []string{
+			`   /\_/\     POMO · hunting          life ●●○○ · kitten`,
+			`  ( o.o )    00:05 left              done at 11:04 PM`,
+			`   > ^ <     space loaf · s skip · q quit`,
+		},
+	},
+}
+
+func TestFrameStates(t *testing.T) {
+	for _, tt := range stateCases {
+		t.Run(tt.name, func(t *testing.T) {
+			got := frame(tt.state, tt.cfg, tt.style, fixedNow)
+			if strings.Join(got, "\n") != strings.Join(tt.want, "\n") {
+				t.Errorf("frame mismatch\n got:\n%s\nwant:\n%s",
+					strings.Join(got, "\n"), strings.Join(tt.want, "\n"))
+			}
+		})
+	}
+}

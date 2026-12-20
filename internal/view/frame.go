@@ -12,7 +12,9 @@ import (
 const (
 	columnWidth = 24
 	hintText    = "space loaf · s skip · q quit"
+	hintPaused  = "space wake · s skip · q quit"
 	zzz         = "ᶻ ᶻ"
+	bell        = "🔔"
 	secondsPerH = 3600
 	secondsPerM = 60
 )
@@ -25,30 +27,92 @@ type Config struct {
 	Warn time.Duration
 }
 
-// frame lays out the running-session view as three lines. It is pure: now is
-// only used to derive the end time when the state carries none.
+// frame lays out the session view as three lines. It is pure: now is used to
+// derive the end time when the state carries none and the length of a pause.
 func frame(state machine.State, cfg Config, style Style, now time.Time) []string {
-	kind := state.Phase.Kind
-	cat := face(kind)
-	hint := plainSeparators(hintText, style)
-
-	timeText, timeColor := "left", ColorPink
-	endLabel := "done at "
-	if kind == machine.PhaseBreak {
-		timeColor, endLabel = ColorCyan, "back at "
-	}
-	left := formatRemaining(state.Remaining) + " " + timeText
+	mood := moodOf(state, cfg)
+	cat := face(mood)
+	timeText, timeWidth := timeCell(state, style, mood)
 
 	return []string{
-		cat[0] + padded(header(kind, style), columnWidth) + lives(state, cfg, style),
-		cat[1] + style.Paint(timeColor, left) + strings.Repeat(" ", columnWidth-utf8.RuneCountInString(left)) +
-			endLabel + endTime(state, now).Format("3:04 PM"),
-		cat[2] + hint,
+		cat[0] + padded(header(state, style), columnWidth) + lives(state, cfg, style),
+		cat[1] + style.Paint(timeColor(mood), timeText) +
+			strings.Repeat(" ", max(columnWidth-timeWidth, 0)) + rightText(state, mood, now),
+		cat[2] + plainSeparators(hintFor(mood), style),
 	}
 }
 
-func header(kind machine.PhaseKind, style Style) string {
-	if kind == machine.PhaseBreak {
+// moodOf classifies the state for face, colour and wording.
+func moodOf(state machine.State, cfg Config) mood {
+	switch {
+	case state.Status == machine.StatusPaused:
+		return moodPaused
+	case cfg.Warn > 0 && state.Remaining <= cfg.Warn:
+		return moodWarning
+	case state.Phase.Kind == machine.PhaseBreak:
+		return moodBreak
+	}
+	return moodFocus
+}
+
+func timeColor(m mood) string {
+	switch m {
+	case moodBreak:
+		return ColorCyan
+	case moodPaused:
+		return ColorGrey
+	case moodWarning:
+		return ColorYellow
+	}
+	return ColorPink
+}
+
+func hintFor(m mood) string {
+	if m == moodPaused {
+		return hintPaused
+	}
+	return hintText
+}
+
+// timeCell returns the plain time text and its display width (the bell emoji
+// is two columns wide but one rune).
+func timeCell(state machine.State, style Style, m mood) (string, int) {
+	text := formatRemaining(state.Remaining) + " left"
+	switch m {
+	case moodPaused:
+		text += ", frozen"
+	case moodWarning:
+		return warningText(text, state.Remaining, style)
+	}
+	return text, utf8.RuneCountInString(text)
+}
+
+func warningText(text string, remaining time.Duration, style Style) (string, int) {
+	seconds := int((remaining + time.Second - 1) / time.Second)
+	if !style.Unicode {
+		text += fmt.Sprintf(" %ds", seconds)
+		return text, utf8.RuneCountInString(text)
+	}
+	text += fmt.Sprintf(" %s %ds", bell, seconds)
+	return text, utf8.RuneCountInString(text) + 1
+}
+
+// rightText is the right-hand column on the time line.
+func rightText(state machine.State, m mood, now time.Time) string {
+	if m == moodPaused {
+		return fmt.Sprintf("paused %d min", int(max(now.Sub(state.PausedAt), 0)/time.Minute))
+	}
+	if state.Phase.Kind == machine.PhaseBreak {
+		return "back at " + endTime(state, now).Format("3:04 PM")
+	}
+	return "done at " + endTime(state, now).Format("3:04 PM")
+}
+
+func header(state machine.State, style Style) string {
+	switch {
+	case state.Status == machine.StatusPaused:
+		return plainSeparators("LOAFING · paused", style)
+	case state.Phase.Kind == machine.PhaseBreak:
 		text := plainSeparators("DORO · napping", style)
 		if style.Unicode {
 			text += " " + zzz
