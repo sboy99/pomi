@@ -13,6 +13,9 @@ import (
 	"github.com/sboy99/pomi/internal/sound"
 )
 
+// runTimeout bounds how long tests wait for a session to return.
+const runTimeout = 5 * time.Second
+
 type fakePlayer struct {
 	mu     sync.Mutex
 	played []sound.Sound
@@ -92,7 +95,7 @@ func runAndStop(t *testing.T, opts config.Options) outcome {
 	}
 	select {
 	case o.err = <-done:
-	case <-time.After(5 * time.Second):
+	case <-time.After(runTimeout):
 		t.Fatal("Run did not return")
 	}
 	return o
@@ -140,5 +143,28 @@ func TestNewSessionRejectsInvalidSettings(t *testing.T) {
 	_, err := NewSession(machine.Settings{}, config.Options{})
 	if err == nil {
 		t.Fatal("expected error for invalid settings")
+	}
+}
+
+func TestRunReturnsNilWhenContextCancelled(t *testing.T) {
+	settings := machine.DefaultSettings()
+	clk := clock.NewFake(time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC))
+	log := &eventLog{}
+	s, err := newSession(settings, config.Options{NoNotify: true}, clk, &fakePlayer{}, &fakeNotifier{}, log)
+	if err != nil {
+		t.Fatalf("newSession: %v", err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- s.Run(ctx) }()
+	clk.BlockUntil(2)
+	cancel()
+	select {
+	case err = <-done:
+	case <-time.After(runTimeout):
+		t.Fatal("Run did not return")
+	}
+	if err != nil {
+		t.Fatalf("Run after cancel = %v, want nil", err)
 	}
 }
