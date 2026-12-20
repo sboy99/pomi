@@ -2,7 +2,6 @@ package menubar
 
 import (
 	"fmt"
-	"time"
 
 	"github.com/sboy99/pomi/internal/machine"
 )
@@ -74,12 +73,5 @@ func progressLabel(s machine.State) string {
 	if s.Lives > 0 {
 		life = fmt.Sprintf("%d of %d", s.Life, s.Lives)
 	}
-	return fmt.Sprintf("%s %s · %s", name, life, menuClock(s.Remaining))
-}
-
-// menuClock formats d as m:ss, rounding up to whole seconds.
-func menuClock(d time.Duration) string {
-	secs := int((d + time.Second - 1) / time.Second)
-	secs = max(secs, 0)
-	return fmt.Sprintf("%d:%02d", secs/60, secs%60)
+	return fmt.Sprintf("%s %s · %s", name, life, formatRemaining(s.Remaining))
 }

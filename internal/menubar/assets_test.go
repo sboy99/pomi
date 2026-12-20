@@ -41,6 +41,7 @@ func TestIconImageUnknownIconIsEmpty(t *testing.T) {
 }
 
 func TestAppIconEmbedded(t *testing.T) {
+	const appIconHeight = 256
 	if got := pngHeight(t, appIconImage()); got != appIconHeight {
 		t.Errorf("app icon height = %d, want %d", got, appIconHeight)
 	}

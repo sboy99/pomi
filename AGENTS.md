@@ -1,6 +1,6 @@
 # Pomi
 
-Go module `github.com/sboy99/pomi` (Go 1.27). Early skeleton: packages are documented stubs.
+Go module `github.com/sboy99/pomi` (Go 1.27). Early stage: some packages may still be documented stubs.
 
 ## Layout
 
@@ -9,7 +9,7 @@ AGENTS.md                   project context (CLAUDE.md imports it)
 cmd/pomi/                   binary entrypoint
 assets/hq/                  source art for icons (do not edit)
 scripts/icons.sh            rebuilds internal/menubar/assets from assets/hq
-internal/                   packages (real: app, bus, cli, clock, config, machine, notify, sound, view, wording; doc.go stubs: daemon, ipc, menubar)
+internal/                   packages (app, bus, cli, clock, config, daemon, ipc, machine, menubar, notify, sound, view, wording)
 Makefile                    build, test, lint, fmt, check
 .golangci.yml               lint config
 .github/workflows/ci.yml    CI
