@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/sboy99/pomi/internal/config"
@@ -16,8 +17,9 @@ type Starter interface {
 	Start(ctx context.Context, settings machine.Settings, opts config.Options) error
 }
 
-// NewRoot builds the pomi root command; commands hand work to starter.
-func NewRoot(version string, starter Starter) *cobra.Command {
+// NewRoot builds the pomi root command; start hands work to starter and the
+// control commands to remote.
+func NewRoot(version string, starter Starter, remote Remote) *cobra.Command {
 	root := &cobra.Command{
 		Use:           "pomi",
 		Short:         msgRootShort,
@@ -32,6 +34,7 @@ func NewRoot(version string, starter Starter) *cobra.Command {
 	}
 	root.SetVersionTemplate(versionLine(version))
 	root.AddCommand(newStartCmd(starter), newVersionCmd(version))
+	root.AddCommand(newControlCmds(remote)...)
 	return root
 }
 
@@ -41,7 +44,7 @@ func NewRoot(version string, starter Starter) *cobra.Command {
 func Run(root *cobra.Command, args []string) int {
 	root.SetArgs(normalizeArgs(root, args))
 	if err := root.Execute(); err != nil {
-		_, _ = fmt.Fprintln(root.ErrOrStderr(), msgErrorPrefix+err.Error())
+		_, _ = fmt.Fprintln(root.ErrOrStderr(), errorLine(err))
 		return 1
 	}
 	return 0
@@ -56,4 +59,13 @@ func rootArgs(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf(msgDidYouMean, suggestions[0]) //nolint:staticcheck // user-facing sentence
 	}
 	return fmt.Errorf(msgUnknownCommand, args[0])
+}
+
+// errorLine words err for stderr: user-facing messages as is, others prefixed.
+func errorLine(err error) string {
+	var ue *userError
+	if errors.As(err, &ue) {
+		return ue.message
+	}
+	return msgErrorPrefix + err.Error()
 }

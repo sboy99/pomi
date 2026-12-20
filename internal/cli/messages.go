@@ -8,6 +8,22 @@ const (
 	msgVersionLine  = "pomi version %s\n"
 	msgErrorPrefix  = "Pomi: "
 
+	msgPauseShort  = "Pause the running session"
+	msgResumeShort = "Resume a paused session"
+	msgSkipShort   = "Skip to the next phase"
+
+	msgPaused           = "Pomi is loafing. %s left.\n"
+	msgResumedFocus     = "Pomi is hunting again. %s left.\n"
+	msgResumedBreak     = "Pomi is napping again. %s left.\n"
+	msgSkippedFocus     = "Pomi hopped to pomo %d of %d. %s of focus.\n"
+	msgSkippedFocusOpen = "Pomi hopped to pomo %d. %s of focus.\n"
+	msgSkippedBreak     = "Pomi hopped to doro. %s of napping.\n"
+	msgSkippedEnd       = "Pomi hopped to the end. All done.\n"
+
+	msgNotRunning     = "Pomi isn't running. Start with pomi purr."
+	msgAlreadyLoafing = "Pomi is already loafing."
+	msgNotLoafing     = "Pomi isn't loafing."
+
 	msgDidYouMean     = "Did you mean pomi %s?"
 	msgUnknownCommand = "unknown command %q"
 
