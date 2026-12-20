@@ -30,8 +30,7 @@ func run(t *testing.T, starter cli.Starter, args ...string) (stdout, stderr stri
 	var out, errOut bytes.Buffer
 	root.SetOut(&out)
 	root.SetErr(&errOut)
-	root.SetArgs(args)
-	code = cli.Run(root)
+	code = cli.Run(root, args)
 	return out.String(), errOut.String(), code
 }
 
@@ -121,5 +120,46 @@ func TestNoArgsPrintsHelp(t *testing.T) {
 
 	if code != 0 || !strings.Contains(stdout, "Pomi, the cat who runs your Pomodoro") {
 		t.Errorf("code=%d stdout=%q", code, stdout)
+	}
+}
+
+func TestCommandMatchingIsForgiving(t *testing.T) {
+	for _, args := range [][]string{{"PURR"}, {"--purr"}, {"Start"}, {"--GO"}, {"BEGIN", "--hush"}} {
+		fake := &fakeStarter{}
+
+		_, stderr, code := run(t, fake, args...)
+
+		if code != 0 || fake.calls != 1 {
+			t.Errorf("%v: code=%d calls=%d stderr=%q", args, code, fake.calls, stderr)
+		}
+	}
+}
+
+func TestUnknownLeadingFlagStillFails(t *testing.T) {
+	_, _, code := run(t, &fakeStarter{}, "--bogus")
+
+	if code == 0 {
+		t.Error("code = 0, want non-zero")
+	}
+}
+
+func TestTypoSuggestsClosestCommand(t *testing.T) {
+	fake := &fakeStarter{}
+
+	_, stderr, code := run(t, fake, "strat")
+
+	if code == 0 || fake.calls != 0 {
+		t.Errorf("code=%d calls=%d", code, fake.calls)
+	}
+	if want := "Pomi: Did you mean pomi start?\n"; stderr != want {
+		t.Errorf("stderr = %q, want %q", stderr, want)
+	}
+}
+
+func TestUnknownCommandWithoutSuggestion(t *testing.T) {
+	_, stderr, code := run(t, &fakeStarter{}, "zzzzzzzz")
+
+	if code == 0 || !strings.Contains(stderr, `unknown command "zzzzzzzz"`) {
+		t.Errorf("code=%d stderr=%q", code, stderr)
 	}
 }

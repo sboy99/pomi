@@ -8,6 +8,9 @@ const (
 	msgVersionLine  = "pomi version {{.Version}}\n"
 	msgErrorPrefix  = "Pomi: "
 
+	msgDidYouMean     = "Did you mean pomi %s?"
+	msgUnknownCommand = "unknown command %q"
+
 	flagMoodUsage     = "session mood: kitten (short) or tiger (long)"
 	flagPomoUsage     = "focus length, e.g. 25m"
 	flagDoroUsage     = "break length, e.g. 5m"
