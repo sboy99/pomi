@@ -2,10 +2,15 @@ package view
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"strings"
 	"testing"
+
 	"time"
+
+	"github.com/sboy99/pomi/internal/bus"
+	"github.com/sboy99/pomi/internal/clock"
 
 	"github.com/sboy99/pomi/internal/machine"
 )
@@ -119,5 +124,70 @@ func TestRenderAfterGoodbyeStartsFresh(t *testing.T) {
 
 	if strings.Contains(out.String(), "\x1b[") && strings.HasPrefix(out.String(), "\x1b[") {
 		t.Fatalf("no cursor movement expected after goodbye, got %q", out.String())
+	}
+}
+
+// runMachineGoodbye drives a real two-life machine through script and returns
+// the goodbye line the view printed when the session ended.
+func runMachineGoodbye(t *testing.T, script func(m *machine.Machine, clk *clock.Fake)) string {
+	t.Helper()
+	settings := machine.DefaultSettings()
+	settings.Lives = 2
+	clk := clock.NewFake(viewNow)
+	b := bus.New(bus.Options[machine.Event]{Buffer: 4096, Droppable: machine.Droppable})
+	var out bytes.Buffer
+	b.Subscribe(NewView(&out, Style{}, Config{}, clk.Now))
+	m, err := machine.New(settings, clk, b)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- m.Run(ctx) }()
+	clk.BlockUntil(2)
+
+	script(m, clk)
+
+	if err := <-done; err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	b.Close()
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	return lines[len(lines)-1]
+}
+
+func TestGoodbyeCountsPomosFromRealMachineSessionEnd(t *testing.T) {
+	skip := func(m *machine.Machine) {
+		if err := m.Skip(); err != nil {
+			t.Fatalf("Skip: %v", err)
+		}
+	}
+	tests := []struct {
+		name   string
+		script func(m *machine.Machine, clk *clock.Fake)
+		want   string
+	}{
+		{"skipping every phase of two lives", func(m *machine.Machine, _ *clock.Fake) {
+			for range 4 {
+				skip(m)
+			}
+		}, "Pomi is going home. 2 pomos done."},
+		{"stopped mid second focus", func(m *machine.Machine, _ *clock.Fake) {
+			skip(m)
+			skip(m)
+			_, _ = m.Stop()
+		}, "Pomi is going home. 1 pomos done."},
+		{"stopped in first break", func(m *machine.Machine, _ *clock.Fake) {
+			skip(m)
+			_, _ = m.Stop()
+		}, "Pomi is going home. 1 pomos done."},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := runMachineGoodbye(t, tt.script); got != tt.want {
+				t.Fatalf("goodbye = %q, want %q", got, tt.want)
+			}
+		})
 	}
 }

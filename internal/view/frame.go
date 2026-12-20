@@ -10,13 +10,16 @@ import (
 )
 
 const (
-	columnWidth = 24
-	hintText    = "space loaf · s skip · q quit"
-	hintPaused  = "space wake · s skip · q quit"
-	zzz         = "ᶻ ᶻ"
-	bell        = "🔔"
-	secondsPerH = 3600
-	secondsPerM = 60
+	columnWidth      = 24
+	hintText         = "space loaf · s skip · q quit"
+	hintPaused       = "space wake · s skip · q quit"
+	zzz              = "ᶻ ᶻ"
+	bell             = "🔔"
+	secondsPerHour   = 3600
+	secondsPerMinute = 60
+
+	// clockLayout formats end times as 12-hour clock text, e.g. "3:04 PM".
+	clockLayout = "3:04 PM"
 )
 
 // Config holds the display settings the frame needs.
@@ -47,7 +50,7 @@ func moodOf(state machine.State, cfg Config) mood {
 	switch {
 	case state.Status == machine.StatusPaused:
 		return moodPaused
-	case cfg.Warn > 0 && state.Remaining <= cfg.Warn:
+	case state.Status == machine.StatusRunning && cfg.Warn > 0 && state.Remaining <= cfg.Warn:
 		return moodWarning
 	case state.Phase.Kind == machine.PhaseBreak:
 		return moodBreak
@@ -82,30 +85,45 @@ func timeCell(state machine.State, style Style, m mood) (string, int) {
 	case moodPaused:
 		text += ", frozen"
 	case moodWarning:
-		return warningText(text, state.Remaining, style)
+		return warningText(text, wholeSeconds(state.Remaining), style)
 	}
 	return text, utf8.RuneCountInString(text)
 }
 
-func warningText(text string, remaining time.Duration, style Style) (string, int) {
-	seconds := int((remaining + time.Second - 1) / time.Second)
+// warningText appends the whiskers countdown to base.
+func warningText(base string, seconds int, style Style) (string, int) {
 	if !style.Unicode {
-		text += fmt.Sprintf(" %ds", seconds)
+		text := fmt.Sprintf("%s %ds", base, seconds)
 		return text, utf8.RuneCountInString(text)
 	}
-	text += fmt.Sprintf(" %s %ds", bell, seconds)
+	text := fmt.Sprintf("%s %s %ds", base, bell, seconds)
 	return text, utf8.RuneCountInString(text) + 1
+}
+
+// wholeSeconds rounds d up to whole seconds, never below zero, so a display
+// never shows 00:00 early.
+func wholeSeconds(d time.Duration) int {
+	return max(int((d+time.Second-1)/time.Second), 0)
 }
 
 // rightText is the right-hand column on the time line.
 func rightText(state machine.State, m mood, now time.Time) string {
 	if m == moodPaused {
-		return fmt.Sprintf("paused %d min", int(max(now.Sub(state.PausedAt), 0)/time.Minute))
+		return fmt.Sprintf("paused %d min", pausedMinutes(state, now))
 	}
 	if state.Phase.Kind == machine.PhaseBreak {
-		return "back at " + endTime(state, now).Format("3:04 PM")
+		return "back at " + endTime(state, now).Format(clockLayout)
 	}
-	return "done at " + endTime(state, now).Format("3:04 PM")
+	return "done at " + endTime(state, now).Format(clockLayout)
+}
+
+// pausedMinutes is the whole minutes since the pause; zero when PausedAt is
+// unset or in the future.
+func pausedMinutes(state machine.State, now time.Time) int {
+	if state.PausedAt.IsZero() || state.PausedAt.After(now) {
+		return 0
+	}
+	return int(now.Sub(state.PausedAt) / time.Minute)
 }
 
 func header(state machine.State, style Style) string {
@@ -151,9 +169,8 @@ func endTime(state machine.State, now time.Time) time.Time {
 // formatRemaining renders d as mm:ss, or h:mm:ss from an hour up, rounding
 // partial seconds up so the display never shows 00:00 early.
 func formatRemaining(d time.Duration) string {
-	total := int((d + time.Second - 1) / time.Second)
-	total = max(total, 0)
-	h, m, s := total/secondsPerH, total%secondsPerH/secondsPerM, total%secondsPerM
+	total := wholeSeconds(d)
+	h, m, s := total/secondsPerHour, total%secondsPerHour/secondsPerMinute, total%secondsPerMinute
 	if h > 0 {
 		return fmt.Sprintf("%d:%02d:%02d", h, m, s)
 	}

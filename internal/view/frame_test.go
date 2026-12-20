@@ -298,3 +298,41 @@ func TestFrameStates(t *testing.T) {
 		})
 	}
 }
+
+func TestFinishedSessionFrameShowsNoWarning(t *testing.T) {
+	for _, status := range []machine.Status{machine.StatusDone, machine.StatusIdle} {
+		t.Run(string(status), func(t *testing.T) {
+			state := runningState(machine.PhaseBreak, 2, 4)
+			state.Status = status
+			state.Remaining = 0
+
+			got := strings.Join(frame(state, kittenCfg, Style{Unicode: true}, fixedNow), "\n")
+
+			if strings.Contains(got, "O.O") || strings.Contains(got, bell) {
+				t.Fatalf("finished frame shows warning:\n%s", got)
+			}
+		})
+	}
+}
+
+func TestPausedMinutesAreNeverHuge(t *testing.T) {
+	tests := []struct {
+		name     string
+		pausedAt time.Time
+	}{
+		{"zero PausedAt", time.Time{}},
+		{"future PausedAt", fixedNow.Add(time.Hour)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			state := pausedState()
+			state.PausedAt = tt.pausedAt
+
+			got := frame(state, kittenCfg, Style{Unicode: true}, fixedNow)
+
+			if !strings.HasSuffix(got[1], "paused 0 min") {
+				t.Fatalf("line 2 = %q, want suffix %q", got[1], "paused 0 min")
+			}
+		})
+	}
+}

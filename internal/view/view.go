@@ -67,12 +67,16 @@ func (v *View) goodbye(state machine.State) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 
+	// The session is over, so a failed write has nowhere to be reported or
+	// retried; ignore it like Render does.
 	_, _ = fmt.Fprintf(v.out, "Pomi is going home. %d pomos done.\n", completedFocus(state))
 	v.drawn = 0
 }
 
-// completedFocus counts finished focus phases: the current life's focus is
-// done once the session is past it, in a break.
+// completedFocus counts finished focus phases from the session's final state,
+// which stays on the last phase reached: a skipped or finished focus puts the
+// session in that life's break, so a break in life N means N focus phases are
+// behind it, and a focus in life N means N-1.
 func completedFocus(state machine.State) int {
 	if state.Phase.Kind == machine.PhaseBreak {
 		return max(state.Life, 0)

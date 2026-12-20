@@ -24,7 +24,10 @@ type Style struct {
 }
 
 // DetectStyle inspects the environment and out to decide what output the
-// terminal can take. Colour is off for NO_COLOR, TERM=dumb or when out is not
+// terminal can take. A terminal is approximated as a character device other
+// than the null device; other character devices (for example /dev/zero) are
+// not told apart without an isatty ioctl, which would need golang.org/x/term.
+// Colour is off for NO_COLOR, TERM=dumb or when out is not
 // a terminal; Unicode is off unless LC_ALL (or LANG when LC_ALL is empty)
 // names a UTF-8 locale.
 func DetectStyle(out *os.File) Style {
@@ -55,10 +58,11 @@ func isTerminal(f *os.File) bool {
 		return false
 	}
 	info, err := f.Stat()
-	if err != nil {
+	if err != nil || info.Mode()&os.ModeCharDevice == 0 {
 		return false
 	}
-	return info.Mode()&os.ModeCharDevice != 0
+	devNull, err := os.Stat(os.DevNull)
+	return err != nil || !os.SameFile(info, devNull)
 }
 
 func unicodeSupported() bool {

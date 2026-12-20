@@ -33,10 +33,29 @@ func cleanEnv(t *testing.T) {
 	t.Setenv("LANG", "en_US.UTF-8")
 }
 
+// openCharDevice opens a character device that is not /dev/null, standing in
+// for a terminal (tests cannot allocate a pty).
+func openCharDevice(t *testing.T) *os.File {
+	t.Helper()
+	f, err := os.Open("/dev/zero")
+	if err != nil {
+		t.Skipf("no /dev/zero: %v", err)
+	}
+	t.Cleanup(func() { _ = f.Close() })
+	return f
+}
+
 func TestDetectStyleColorOnForCharacterDevice(t *testing.T) {
 	cleanEnv(t)
-	if got := DetectStyle(openDevNull(t)); !got.Color {
+	if got := DetectStyle(openCharDevice(t)); !got.Color {
 		t.Fatalf("Color = false, want true")
+	}
+}
+
+func TestDetectStyleColorOffForDevNull(t *testing.T) {
+	cleanEnv(t)
+	if got := DetectStyle(openDevNull(t)); got.Color {
+		t.Fatalf("Color = true for /dev/null, want false")
 	}
 }
 

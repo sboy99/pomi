@@ -18,6 +18,8 @@ type fakeController struct {
 	calls  []string
 	status machine.Status
 	err    error
+	// stateErr, when set, makes State fail.
+	stateErr error
 }
 
 func (f *fakeController) record(name string) error {
@@ -52,6 +54,9 @@ func (f *fakeController) Stop() (machine.State, error) {
 func (f *fakeController) State() (machine.State, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.stateErr != nil {
+		return machine.State{}, f.stateErr
+	}
 	return machine.State{Status: f.status}, nil
 }
 
@@ -116,6 +121,19 @@ func TestKeysControllerErrorsDoNotEndListen(t *testing.T) {
 	}
 	if got := fake.got(); len(got) != 3 {
 		t.Errorf("calls = %v, want 3 skips", got)
+	}
+}
+
+func TestKeysFailingStateInSpaceToggleDoesNotEndListen(t *testing.T) {
+	fake := &fakeController{status: machine.StatusRunning, stateErr: errors.New("not running")}
+
+	err := NewKeys(fake, strings.NewReader(" s")).Listen(context.Background())
+
+	if err != nil {
+		t.Fatalf("Listen: %v", err)
+	}
+	if got := fake.got(); !equal(got, []string{"skip"}) {
+		t.Errorf("calls = %v, want [skip] (no pause or resume on failed State)", got)
 	}
 }
 
