@@ -165,3 +165,101 @@ func TestDefaultBufferHoldsBurst(t *testing.T) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
 }
+
+const droppableFrom = 100
+
+func droppableBus(buffer int) *bus.Bus[int] {
+	return bus.New(bus.Options[int]{
+		Buffer:    buffer,
+		Droppable: func(e int) bool { return e >= droppableFrom },
+	})
+}
+
+func TestDroppableEventDroppedOnlyWhenInboxFull(t *testing.T) {
+	b := droppableBus(2)
+	g := newGate()
+	b.Subscribe(g)
+
+	b.Publish(0)
+	<-g.started // listener holds 0; inbox is empty
+	b.Publish(droppableFrom)
+	b.Publish(1) // inbox now full: [100, 1]
+	b.Publish(droppableFrom + 1)
+	close(g.release)
+	b.Close()
+
+	want := []int{0, droppableFrom, 1}
+	if got := g.events(); !equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+}
+
+func TestNonDroppableEventWaitsForRoom(t *testing.T) {
+	b := droppableBus(1)
+	g := newGate()
+	b.Subscribe(g)
+
+	b.Publish(0)
+	<-g.started
+	b.Publish(1) // inbox full
+	published := make(chan struct{})
+	go func() { b.Publish(2); close(published) }()
+	close(g.release)
+	<-published
+	b.Close()
+
+	if got, want := g.events(), sequence(3); !equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+}
+
+// counter is a Listener[int] that records events and reports each on a channel.
+type counter struct {
+	recorder
+	got chan struct{}
+}
+
+func (c *counter) OnEvent(e int) {
+	c.recorder.OnEvent(e)
+	c.got <- struct{}{}
+}
+
+func TestBlockedSubscriberDoesNotDelayOthers(t *testing.T) {
+	const n = 50
+	b := droppableBus(n)
+	blocked := newGate()
+	normal := &counter{got: make(chan struct{}, n)}
+	b.Subscribe(blocked)
+	b.Subscribe(normal)
+
+	want := sequence(n)
+	for _, e := range want {
+		b.Publish(e)
+	}
+	for range n {
+		<-normal.got // would hang if the blocked listener starved it
+	}
+	close(blocked.release)
+	b.Close()
+
+	if got := normal.events(); !equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+}
+
+func TestSubscribeIsNotStalledByBlockedPublish(t *testing.T) {
+	b := droppableBus(1)
+	g := newGate()
+	b.Subscribe(g)
+	b.Publish(0)
+	<-g.started
+	b.Publish(1)    // inbox full
+	go b.Publish(2) // blocks until the gate opens
+
+	subscribed := make(chan struct{})
+	go func() { b.Subscribe(&recorder{}); close(subscribed) }()
+	<-subscribed
+
+	close(g.release)
+	b.Close()
+}

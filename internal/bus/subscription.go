@@ -25,9 +25,17 @@ func (s *subscription[T]) run(wg *sync.WaitGroup) {
 	}
 }
 
-// enqueue puts e in the inbox, blocking until there is room.
-func (s *subscription[T]) enqueue(e T) {
-	s.inbox <- e
+// enqueue puts e in the inbox. When the inbox is full a droppable event is
+// dropped; any other event blocks until there is room.
+func (s *subscription[T]) enqueue(e T, droppable bool) {
+	if !droppable {
+		s.inbox <- e
+		return
+	}
+	select {
+	case s.inbox <- e:
+	default:
+	}
 }
 
 // close stops accepting events; queued events are still delivered.
