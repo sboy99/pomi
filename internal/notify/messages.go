@@ -12,8 +12,11 @@ const clockLayout = "3:04 PM"
 
 // messageFor returns the notification for e, and false when e needs none.
 func messageFor(e machine.Event) (Notification, bool) {
-	if e.Kind == machine.EventPhaseStarted {
+	switch {
+	case e.Kind == machine.EventPhaseStarted:
 		return phaseStartMessage(e.State), true
+	case e.Kind == machine.EventCueFired && e.Cue == machine.CueWarn:
+		return warnMessage(e.State), true
 	}
 	return Notification{}, false
 }

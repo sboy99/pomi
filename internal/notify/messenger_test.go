@@ -60,3 +60,12 @@ func TestNewNotifierFallsBackToNoop(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestMessengerNotifiesOnWarn(t *testing.T) {
+	rec := &recordingNotifier{}
+	NewMessenger(rec, MessengerOptions{}).OnEvent(warnEvent(machine.PhaseFocus, 30*time.Second))
+	want := Notification{"30 seconds left", "Pomi’s whiskers are twitching. Break soon."}
+	if len(rec.got) != 1 || rec.got[0] != want {
+		t.Fatalf("got %+v", rec.got)
+	}
+}
