@@ -21,6 +21,8 @@ type Machine struct {
 	commands chan command
 	// running is true while Run is active.
 	running atomic.Bool
+	// exited is closed when the current Run returns; nil before the first Run.
+	exited atomic.Pointer[chan struct{}]
 
 	state      State
 	phaseIndex int
@@ -53,7 +55,12 @@ func (m *Machine) Run(ctx context.Context) error {
 	if !m.running.CompareAndSwap(false, true) {
 		return ErrAlreadyRunning
 	}
-	defer m.running.Store(false)
+	exited := make(chan struct{})
+	m.exited.Store(&exited)
+	defer func() {
+		m.running.Store(false)
+		close(exited)
+	}()
 
 	m.phaseIndex = 0
 	m.startPhase()
