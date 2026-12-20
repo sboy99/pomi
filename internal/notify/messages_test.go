@@ -83,3 +83,52 @@ func TestFormatClockUsesLocalTime(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+func warnEvent(kind machine.PhaseKind, remaining time.Duration) machine.Event {
+	return machine.Event{
+		Kind: machine.EventCueFired,
+		Cue:  machine.CueWarn,
+		State: machine.State{
+			Phase:     machine.Phase{Kind: kind},
+			Remaining: remaining,
+		},
+	}
+}
+
+func TestMessageForWarn(t *testing.T) {
+	tests := []struct {
+		name string
+		ev   machine.Event
+		want Notification
+	}{
+		{"focus 30s", warnEvent(machine.PhaseFocus, 30*time.Second),
+			Notification{"30 seconds left", "Pomi’s whiskers are twitching. Break soon."}},
+		{"focus 1 min", warnEvent(machine.PhaseFocus, time.Minute),
+			Notification{"1 minute left", "Pomi’s whiskers are twitching. Break soon."}},
+		{"break 2 min", warnEvent(machine.PhaseBreak, 2*time.Minute),
+			Notification{"2 minutes left", "Pomi is stretching. Focus soon."}},
+		{"break 1 sec", warnEvent(machine.PhaseBreak, time.Second),
+			Notification{"1 second left", "Pomi is stretching. Focus soon."}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, ok := messageFor(tt.ev)
+			if !ok || got != tt.want {
+				t.Fatalf("got %+v, %v; want %+v", got, ok, tt.want)
+			}
+		})
+	}
+}
+
+func TestFormatRemaining(t *testing.T) {
+	tests := map[time.Duration]string{
+		30 * time.Second: "30 seconds", time.Second: "1 second",
+		time.Minute: "1 minute", 2 * time.Minute: "2 minutes",
+		90 * time.Second: "2 minutes",
+	}
+	for d, want := range tests {
+		if got := formatRemaining(d); got != want {
+			t.Errorf("formatRemaining(%v) = %q, want %q", d, got, want)
+		}
+	}
+}
