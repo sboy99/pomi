@@ -34,9 +34,6 @@ func TestBellPlaysOneRoundInOrder(t *testing.T) {
 	bell := NewBell(p, BellOptions{})
 
 	events := []machine.Event{phaseStarted(machine.PhaseFocus), cue(machine.CueStart)}
-	for range 10 {
-		events = append(events, cue(machine.CueTick), machine.Event{Kind: machine.EventSecondPassed})
-	}
 	events = append(events,
 		cue(machine.CueWarn), cue(machine.CueCountdown), cue(machine.CueEnd),
 		phaseStarted(machine.PhaseBreak), cue(machine.CueWarn), cue(machine.CueCountdown),
@@ -47,9 +44,6 @@ func TestBellPlaysOneRoundInOrder(t *testing.T) {
 	}
 
 	want := []Sound{Chime}
-	for range 10 {
-		want = append(want, Paw)
-	}
 	want = append(want, Ping, Countdown, Ping, Ping, Countdown, Ping)
 	if !slices.Equal(p.played, want) {
 		t.Errorf("played %v, want %v", p.played, want)
@@ -64,7 +58,6 @@ func TestSoundForMapsEveryEvent(t *testing.T) {
 		ok    bool
 	}{
 		{"start cue", cue(machine.CueStart), Chime, true},
-		{"tick cue", cue(machine.CueTick), Paw, true},
 		{"warn cue", cue(machine.CueWarn), Ping, true},
 		{"countdown cue", cue(machine.CueCountdown), Countdown, true},
 		{"end cue", cue(machine.CueEnd), "", false},

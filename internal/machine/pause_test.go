@@ -30,9 +30,6 @@ func TestPauseAndResumeKeepRemainingTimeAndLaterCues(t *testing.T) {
 
 	got, paused, resumed := splitPauseEvents(r.rec.all())
 	want := []string{"phase:focus", "cue:start"}
-	for range 10 {
-		want = append(want, "cue:tick")
-	}
 	want = append(want, "cue:warn", "cue:countdown", "cue:end",
 		"phase:break", "cue:warn", "cue:countdown", "cue:end", "session_ended")
 	if fmt.Sprint(got) != fmt.Sprint(want) {
@@ -128,7 +125,10 @@ func TestCommandsAfterRunEndsReturnErrNotRunning(t *testing.T) {
 }
 
 func TestPauseFiresCuesAlreadyDueBeforeFreezing(t *testing.T) {
-	r := newRig(t, testSettings())
+	settings := testSettings()
+	settings.Preset.Focus = time.Minute
+	settings.Warn = 58 * time.Second
+	r := newRig(t, settings)
 	r.m.startPhase()
 	r.clk.Advance(2 * time.Second)
 
@@ -138,13 +138,13 @@ func TestPauseFiresCuesAlreadyDueBeforeFreezing(t *testing.T) {
 		t.Fatalf("handlePause: %v", err)
 	}
 	r.bus.Close()
-	var ticks int
+	var warns int
 	for _, e := range r.rec.all() {
-		if e.Kind == EventCueFired && e.Cue == CueTick {
-			ticks++
+		if e.Kind == EventCueFired && e.Cue == CueWarn {
+			warns++
 		}
 	}
-	if ticks != 3 {
-		t.Fatalf("ticks fired before pause = %d, want 3", ticks)
+	if warns != 1 {
+		t.Fatalf("warn cues fired before pause = %d, want 1", warns)
 	}
 }

@@ -32,13 +32,11 @@ type Settings struct {
 	Lives int
 	// Warn is how long before a phase ends the warning cue fires; 0 turns it off.
 	Warn time.Duration
-	// Ticks is how long the per-second ticks run from focus start; 0 turns them off.
-	Ticks time.Duration
 }
 
-// DefaultSettings returns the short preset, 4 lives, 30s warn and 10s ticks.
+// DefaultSettings returns the short preset, 4 lives, and 30s warn.
 func DefaultSettings() Settings {
-	return Settings{Preset: PresetShort, Lives: 4, Warn: 30 * time.Second, Ticks: 10 * time.Second}
+	return Settings{Preset: PresetShort, Lives: 4, Warn: 30 * time.Second}
 }
 
 // Validate returns an error wrapping ErrInvalidSettings that names the offending field.
@@ -54,9 +52,6 @@ func (s Settings) Validate() error {
 	}
 	if s.Warn < 0 || (s.Warn > 0 && s.Warn >= min(s.Preset.Focus, s.Preset.Break)) {
 		return invalid("warn", "must be non-negative and shorter than focus and break, got %v", s.Warn)
-	}
-	if s.Ticks < 0 || s.Ticks > s.Preset.Focus {
-		return invalid("ticks", "must be non-negative and no longer than focus, got %v", s.Ticks)
 	}
 	return nil
 }

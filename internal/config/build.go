@@ -10,8 +10,6 @@ import (
 
 var errQuietForeground = errors.New("--quiet cannot be combined with --foreground: a foreground session has no background to return to")
 
-const defaultTicks = 10 * time.Second
-
 // Flags holds the raw values the user typed, before defaults. An empty Pomo
 // or Doro means "take the length from the mood".
 type Flags struct {
@@ -20,7 +18,6 @@ type Flags struct {
 	Doro       string
 	Lives      int
 	Whiskers   time.Duration
-	NoPaws     bool
 	Hush       bool
 	NoNotify   bool
 	Quiet      bool
@@ -50,7 +47,6 @@ func Build(f Flags) (machine.Settings, Options, error) {
 	}
 	s = applyLives(s, f.Lives)
 	s = applyWhiskers(s, f.Whiskers)
-	s = applyTicks(s, f.NoPaws)
 	if err := validate(s); err != nil {
 		return machine.Settings{}, Options{}, err
 	}
@@ -105,14 +101,6 @@ func applyWhiskers(s machine.Settings, warn time.Duration) machine.Settings {
 	return s
 }
 
-func applyTicks(s machine.Settings, noPaws bool) machine.Settings {
-	s.Ticks = defaultTicks
-	if noPaws {
-		s.Ticks = 0
-	}
-	return s
-}
-
 // validate runs Settings.Validate and rewrites the field name in its error
 // to the flag that controls it.
 func validate(s machine.Settings) error {
@@ -133,7 +121,7 @@ func validateErr(err error) error {
 func flagForField(field string) (string, bool) {
 	flag, ok := map[string]string{
 		"focus": "--pomo", "break": "--doro", "lives": "--lives",
-		"warn": "--whiskers", "ticks": "--no-paws",
+		"warn": "--whiskers",
 	}[field]
 	return flag, ok
 }

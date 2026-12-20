@@ -9,16 +9,12 @@ import (
 // countdownLead is how long before a phase ends the countdown cue fires.
 const countdownLead = 4 * time.Second
 
-// tickInterval is the spacing between paw ticks.
-const tickInterval = time.Second
-
 // CueKind names a cue fired during a phase.
 type CueKind string
 
 // Cue kinds.
 const (
 	CueStart     CueKind = "start"
-	CueTick      CueKind = "tick"
 	CueWarn      CueKind = "warn"
 	CueCountdown CueKind = "countdown"
 	CueEnd       CueKind = "end"
@@ -27,7 +23,7 @@ const (
 // IsValid reports whether k is a known cue kind.
 func (k CueKind) IsValid() bool {
 	switch k {
-	case CueStart, CueTick, CueWarn, CueCountdown, CueEnd:
+	case CueStart, CueWarn, CueCountdown, CueEnd:
 		return true
 	}
 	return false
@@ -39,24 +35,22 @@ type Cue struct {
 	Offset time.Duration
 }
 
-// rank orders cues that share an offset: start, tick, warn, countdown, end.
+// rank orders cues that share an offset: start, warn, countdown, end.
 func (k CueKind) rank() int {
 	switch k {
 	case CueStart:
 		return 0
-	case CueTick:
-		return 1
 	case CueWarn:
-		return 2
+		return 1
 	case CueCountdown:
-		return 3
+		return 2
 	default:
-		return 4
+		return 3
 	}
 }
 
 // cuesFor returns the cues for a phase sorted by offset, ties ordered start,
-// tick, warn, countdown, end. Cues with negative offsets are omitted.
+// warn, countdown, end. Cues with negative offsets are omitted.
 func cuesFor(p Phase, s Settings) []Cue {
 	var cues []Cue
 	add := func(k CueKind, off time.Duration) {
@@ -66,9 +60,6 @@ func cuesFor(p Phase, s Settings) []Cue {
 	}
 	if p.Kind == PhaseFocus {
 		add(CueStart, 0)
-		for off := time.Duration(0); off < s.Ticks; off += tickInterval {
-			add(CueTick, off)
-		}
 	}
 	if s.Warn > 0 {
 		add(CueWarn, p.Length-s.Warn)
