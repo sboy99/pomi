@@ -34,6 +34,7 @@ func NewFake(start time.Time) *Fake {
 	return f
 }
 
+// Now returns the fake time.
 func (f *Fake) Now() time.Time {
 	f.mu.Lock()
 	defer f.mu.Unlock()

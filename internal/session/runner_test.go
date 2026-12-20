@@ -67,10 +67,10 @@ type harness struct {
 }
 
 func start(t *testing.T, rounds int) *harness {
-	return startCtx(t, context.Background(), rounds)
+	return startCtx(context.Background(), t, rounds)
 }
 
-func startCtx(t *testing.T, ctx context.Context, rounds int) *harness {
+func startCtx(ctx context.Context, t *testing.T, rounds int) *harness {
 	t.Helper()
 	clk := clock.NewFake(t0)
 	rec := &recorder{}
@@ -353,7 +353,7 @@ func TestUnboundedRunsUntilStopped(t *testing.T) {
 
 func TestContextCancellationReturnsWrappedError(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
-	h := startCtx(t, ctx, 1)
+	h := startCtx(ctx, t, 1)
 	h.advance(2 * time.Second)
 	cancel()
 	err := h.wait()

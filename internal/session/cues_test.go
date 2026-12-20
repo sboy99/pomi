@@ -33,87 +33,88 @@ func ticks(n int) []Cue {
 	return cuesAt(CuePawTick, offs...)
 }
 
+var scheduleTests = []struct {
+	name  string
+	phase Phase
+	lead  time.Duration
+	want  []Cue
+}{
+	{
+		name:  "25 minute focus with 30s lead",
+		phase: Phase{Kind: PhaseFocus, Length: 25 * time.Minute},
+		lead:  secs(30),
+		want:  join(focusStart(), ticks(10), cuesAt(CueWarning, 1470), cuesAt(CueCountdown, 1496)),
+	},
+	{
+		name:  "5 minute break with 30s lead",
+		phase: Phase{Kind: PhaseBreak, Length: 5 * time.Minute},
+		lead:  secs(30),
+		want:  join(cuesAt(CueWarning, 270), cuesAt(CueCountdown, 296)),
+	},
+	{
+		name:  "50 minute focus with 30s lead",
+		phase: Phase{Kind: PhaseFocus, Length: 50 * time.Minute},
+		lead:  secs(30),
+		want:  join(focusStart(), ticks(10), cuesAt(CueWarning, 2970), cuesAt(CueCountdown, 2996)),
+	},
+	{
+		name:  "10 minute break with 30s lead",
+		phase: Phase{Kind: PhaseBreak, Length: 10 * time.Minute},
+		lead:  secs(30),
+		want:  join(cuesAt(CueWarning, 570), cuesAt(CueCountdown, 596)),
+	},
+	{
+		name:  "20s break with 30s lead has no warning but keeps countdown",
+		phase: Phase{Kind: PhaseBreak, Length: secs(20)},
+		lead:  secs(30),
+		want:  cuesAt(CueCountdown, 16),
+	},
+	{
+		name:  "lead equal to length skips warning",
+		phase: Phase{Kind: PhaseBreak, Length: secs(30)},
+		lead:  secs(30),
+		want:  cuesAt(CueCountdown, 26),
+	},
+	{
+		name:  "lead 0 removes warning",
+		phase: Phase{Kind: PhaseBreak, Length: 5 * time.Minute},
+		lead:  0,
+		want:  cuesAt(CueCountdown, 296),
+	},
+	{
+		name:  "lead of 4s yields warning before countdown at same offset",
+		phase: Phase{Kind: PhaseBreak, Length: 5 * time.Minute},
+		lead:  secs(4),
+		want:  join(cuesAt(CueWarning, 296), cuesAt(CueCountdown, 296)),
+	},
+	{
+		name:  "focus shorter than 10s keeps only paw ticks that fit",
+		phase: Phase{Kind: PhaseFocus, Length: secs(6)},
+		lead:  secs(30),
+		want:  join(focusStart(), ticks(2), cuesAt(CueCountdown, 2), cuesAt(CuePawTick, 3, 4, 5)),
+	},
+	{
+		name:  "countdown skipped for phases of 4s or less",
+		phase: Phase{Kind: PhaseFocus, Length: secs(4)},
+		lead:  secs(30),
+		want:  join(focusStart(), ticks(3)),
+	},
+	{
+		name:  "1s break has no cues",
+		phase: Phase{Kind: PhaseBreak, Length: secs(1)},
+		lead:  secs(30),
+		want:  nil,
+	},
+	{
+		name:  "warning colliding with a paw tick sorts after the tick",
+		phase: Phase{Kind: PhaseFocus, Length: secs(40)},
+		lead:  secs(30),
+		want:  join(focusStart(), ticks(10), cuesAt(CueWarning, 10), cuesAt(CueCountdown, 36)),
+	},
+}
+
 func TestSchedule(t *testing.T) {
-	tests := []struct {
-		name  string
-		phase Phase
-		lead  time.Duration
-		want  []Cue
-	}{
-		{
-			name:  "25 minute focus with 30s lead",
-			phase: Phase{Kind: PhaseFocus, Length: 25 * time.Minute},
-			lead:  secs(30),
-			want:  join(focusStart(), ticks(10), cuesAt(CueWarning, 1470), cuesAt(CueCountdown, 1496)),
-		},
-		{
-			name:  "5 minute break with 30s lead",
-			phase: Phase{Kind: PhaseBreak, Length: 5 * time.Minute},
-			lead:  secs(30),
-			want:  join(cuesAt(CueWarning, 270), cuesAt(CueCountdown, 296)),
-		},
-		{
-			name:  "50 minute focus with 30s lead",
-			phase: Phase{Kind: PhaseFocus, Length: 50 * time.Minute},
-			lead:  secs(30),
-			want:  join(focusStart(), ticks(10), cuesAt(CueWarning, 2970), cuesAt(CueCountdown, 2996)),
-		},
-		{
-			name:  "10 minute break with 30s lead",
-			phase: Phase{Kind: PhaseBreak, Length: 10 * time.Minute},
-			lead:  secs(30),
-			want:  join(cuesAt(CueWarning, 570), cuesAt(CueCountdown, 596)),
-		},
-		{
-			name:  "20s break with 30s lead has no warning but keeps countdown",
-			phase: Phase{Kind: PhaseBreak, Length: secs(20)},
-			lead:  secs(30),
-			want:  cuesAt(CueCountdown, 16),
-		},
-		{
-			name:  "lead equal to length skips warning",
-			phase: Phase{Kind: PhaseBreak, Length: secs(30)},
-			lead:  secs(30),
-			want:  cuesAt(CueCountdown, 26),
-		},
-		{
-			name:  "lead 0 removes warning",
-			phase: Phase{Kind: PhaseBreak, Length: 5 * time.Minute},
-			lead:  0,
-			want:  cuesAt(CueCountdown, 296),
-		},
-		{
-			name:  "lead of 4s yields warning before countdown at same offset",
-			phase: Phase{Kind: PhaseBreak, Length: 5 * time.Minute},
-			lead:  secs(4),
-			want:  join(cuesAt(CueWarning, 296), cuesAt(CueCountdown, 296)),
-		},
-		{
-			name:  "focus shorter than 10s keeps only paw ticks that fit",
-			phase: Phase{Kind: PhaseFocus, Length: secs(6)},
-			lead:  secs(30),
-			want:  join(focusStart(), ticks(2), cuesAt(CueCountdown, 2), cuesAt(CuePawTick, 3, 4, 5)),
-		},
-		{
-			name:  "countdown skipped for phases of 4s or less",
-			phase: Phase{Kind: PhaseFocus, Length: secs(4)},
-			lead:  secs(30),
-			want:  join(focusStart(), ticks(3)),
-		},
-		{
-			name:  "1s break has no cues",
-			phase: Phase{Kind: PhaseBreak, Length: secs(1)},
-			lead:  secs(30),
-			want:  nil,
-		},
-		{
-			name:  "warning colliding with a paw tick sorts after the tick",
-			phase: Phase{Kind: PhaseFocus, Length: secs(40)},
-			lead:  secs(30),
-			want:  join(focusStart(), ticks(10), cuesAt(CueWarning, 10), cuesAt(CueCountdown, 36)),
-		},
-	}
-	for _, tt := range tests {
+	for _, tt := range scheduleTests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := Schedule(tt.phase, tt.lead)
 			if !reflect.DeepEqual(got, tt.want) {

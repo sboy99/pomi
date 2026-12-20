@@ -5,35 +5,37 @@ import (
 	"time"
 )
 
+const m = time.Minute
+
+var planPhaseTests = []struct {
+	name        string
+	focus, rest time.Duration
+	rounds      int
+	want        []Phase
+}{
+	{"kitten", 25 * m, 5 * m, 4, []Phase{
+		{PhaseFocus, 25 * m, 1}, {PhaseBreak, 5 * m, 1},
+		{PhaseFocus, 25 * m, 2}, {PhaseBreak, 5 * m, 2},
+		{PhaseFocus, 25 * m, 3}, {PhaseBreak, 5 * m, 3},
+		{PhaseFocus, 25 * m, 4}, {PhaseBreak, 5 * m, 4},
+	}},
+	{"tiger", 50 * m, 10 * m, 4, []Phase{
+		{PhaseFocus, 50 * m, 1}, {PhaseBreak, 10 * m, 1},
+		{PhaseFocus, 50 * m, 2}, {PhaseBreak, 10 * m, 2},
+		{PhaseFocus, 50 * m, 3}, {PhaseBreak, 10 * m, 3},
+		{PhaseFocus, 50 * m, 4}, {PhaseBreak, 10 * m, 4},
+	}},
+	{"custom", 7 * m, 2 * m, 2, []Phase{
+		{PhaseFocus, 7 * m, 1}, {PhaseBreak, 2 * m, 1},
+		{PhaseFocus, 7 * m, 2}, {PhaseBreak, 2 * m, 2},
+	}},
+	{"single round", 20 * time.Second, 5 * time.Second, 1, []Phase{
+		{PhaseFocus, 20 * time.Second, 1}, {PhaseBreak, 5 * time.Second, 1},
+	}},
+}
+
 func TestPlanPhases(t *testing.T) {
-	const m = time.Minute
-	tests := []struct {
-		name        string
-		focus, rest time.Duration
-		rounds      int
-		want        []Phase
-	}{
-		{"kitten", 25 * m, 5 * m, 4, []Phase{
-			{PhaseFocus, 25 * m, 1}, {PhaseBreak, 5 * m, 1},
-			{PhaseFocus, 25 * m, 2}, {PhaseBreak, 5 * m, 2},
-			{PhaseFocus, 25 * m, 3}, {PhaseBreak, 5 * m, 3},
-			{PhaseFocus, 25 * m, 4}, {PhaseBreak, 5 * m, 4},
-		}},
-		{"tiger", 50 * m, 10 * m, 4, []Phase{
-			{PhaseFocus, 50 * m, 1}, {PhaseBreak, 10 * m, 1},
-			{PhaseFocus, 50 * m, 2}, {PhaseBreak, 10 * m, 2},
-			{PhaseFocus, 50 * m, 3}, {PhaseBreak, 10 * m, 3},
-			{PhaseFocus, 50 * m, 4}, {PhaseBreak, 10 * m, 4},
-		}},
-		{"custom", 7 * m, 2 * m, 2, []Phase{
-			{PhaseFocus, 7 * m, 1}, {PhaseBreak, 2 * m, 1},
-			{PhaseFocus, 7 * m, 2}, {PhaseBreak, 2 * m, 2},
-		}},
-		{"single round", 20 * time.Second, 5 * time.Second, 1, []Phase{
-			{PhaseFocus, 20 * time.Second, 1}, {PhaseBreak, 5 * time.Second, 1},
-		}},
-	}
-	for _, tt := range tests {
+	for _, tt := range planPhaseTests {
 		t.Run(tt.name, func(t *testing.T) {
 			plan := NewPlan(tt.focus, tt.rest, tt.rounds)
 
