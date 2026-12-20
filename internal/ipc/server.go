@@ -9,14 +9,25 @@ import (
 	"net"
 	"os"
 	"sync"
+	"syscall"
 	"time"
 )
 
-const socketMode = 0o600
+const (
+	socketMode   = 0o600
+	privateUmask = 0o177
+)
 
 // connDeadline bounds one request/response exchange on a server connection.
 // It is a variable only so tests can shorten it.
 var connDeadline = 5 * time.Second
+
+// afterBind runs between bind and chmod in Listen. It is a variable only so
+// tests can observe the socket's mode at that moment.
+var afterBind = func(string) {}
+
+// umaskMu serializes the process-wide umask change made while binding.
+var umaskMu sync.Mutex
 
 // ErrAddressInUse means a live server already answers on the socket.
 var ErrAddressInUse = errors.New("address already in use")
@@ -27,26 +38,52 @@ type Handler interface {
 }
 
 // Listen binds a Unix socket at path with mode 0600. A leftover socket file
-// that nobody answers on is removed; a live server yields ErrAddressInUse.
+// that nobody answers on is removed; a live server yields ErrAddressInUse and
+// any other kind of file is left alone and reported as an error.
 func Listen(path string) (net.Listener, error) {
-	if _, err := os.Lstat(path); err == nil {
-		if err := NewClient(path).Ping(); errors.Is(err, ErrDaemonNotRunning) {
-			if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-				return nil, fmt.Errorf("remove stale socket: %w", err)
-			}
-		} else {
-			return nil, fmt.Errorf("%w: %s", ErrAddressInUse, path)
-		}
+	if err := clearStaleSocket(path); err != nil {
+		return nil, err
 	}
-	ln, err := net.Listen("unix", path)
+	ln, err := bindPrivate(path)
 	if err != nil {
 		return nil, err
 	}
+	afterBind(path)
 	if err := os.Chmod(path, socketMode); err != nil {
 		_ = ln.Close()
 		return nil, fmt.Errorf("chmod socket: %w", err)
 	}
 	return ln, nil
+}
+
+// bindPrivate binds with a restrictive umask so the socket is never visible
+// with looser permissions, even briefly.
+func bindPrivate(path string) (net.Listener, error) {
+	umaskMu.Lock()
+	defer umaskMu.Unlock()
+	prev := syscall.Umask(privateUmask)
+	defer syscall.Umask(prev)
+	return net.Listen("unix", path)
+}
+
+func clearStaleSocket(path string) error {
+	info, err := os.Lstat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("stat socket path: %w", err)
+	}
+	if info.Mode().Type() != os.ModeSocket {
+		return fmt.Errorf("%s exists and is not a socket", path)
+	}
+	if err := NewClient(path).Ping(); !errors.Is(err, ErrDaemonNotRunning) {
+		return fmt.Errorf("%w: %s", ErrAddressInUse, path)
+	}
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("remove stale socket: %w", err)
+	}
+	return nil
 }
 
 // Serve answers one request per connection through h until ctx is cancelled,

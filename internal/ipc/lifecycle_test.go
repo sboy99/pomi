@@ -6,6 +6,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
 	"time"
 
@@ -117,5 +118,60 @@ func TestServeWaitsForOpenConnectionsOnCancel(t *testing.T) {
 	}
 	if err := <-pinged; err != nil {
 		t.Fatalf("in-flight request lost: %v", err)
+	}
+}
+
+func TestListenNeverExposesSocketWithLooseMode(t *testing.T) {
+	path := filepath.Join(shortDir(t), "s.sock")
+	old := syscall.Umask(0)
+	t.Cleanup(func() { syscall.Umask(old) })
+	var modeAtBind os.FileMode
+	t.Cleanup(ipc.SetAfterBind(func(p string) {
+		if info, err := os.Lstat(p); err == nil {
+			modeAtBind = info.Mode().Perm()
+		}
+	}))
+
+	ln, err := ipc.Listen(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = ln.Close() }()
+
+	if modeAtBind != 0o600 {
+		t.Fatalf("mode at bind = %o, want 600", modeAtBind)
+	}
+}
+
+func TestListenLeavesNonSocketFileAlone(t *testing.T) {
+	path := filepath.Join(shortDir(t), "s.sock")
+	if err := os.WriteFile(path, []byte("precious"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	ln, err := ipc.Listen(path)
+
+	if err == nil {
+		_ = ln.Close()
+		t.Fatal("Listen succeeded over a regular file")
+	}
+	data, readErr := os.ReadFile(path)
+	if readErr != nil || string(data) != "precious" {
+		t.Fatalf("file was touched: %q, %v", data, readErr)
+	}
+}
+
+func TestListenLeavesDirectoryAlone(t *testing.T) {
+	path := filepath.Join(shortDir(t), "s.sock")
+	if err := os.Mkdir(path, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	if ln, err := ipc.Listen(path); err == nil {
+		_ = ln.Close()
+		t.Fatal("Listen succeeded over a directory")
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("directory removed: %v", err)
 	}
 }
