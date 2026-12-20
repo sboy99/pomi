@@ -11,7 +11,7 @@ func (m *Machine) loop(ctx context.Context) error {
 	for m.state.Status != StatusDone {
 		select {
 		case <-ctx.Done():
-			m.finish()
+			m.finish(true)
 			return ctx.Err()
 		case <-m.cueTimer:
 			m.onCueTimer()

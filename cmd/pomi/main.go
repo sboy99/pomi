@@ -14,13 +14,16 @@ import (
 	"github.com/sboy99/pomi/internal/clock"
 	"github.com/sboy99/pomi/internal/daemon"
 	"github.com/sboy99/pomi/internal/ipc"
-	"github.com/sboy99/pomi/internal/machine"
 	"github.com/sboy99/pomi/internal/menubar"
 	"github.com/spf13/cobra"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
 var version = "dev"
+
+// init pins the main goroutine to the main OS thread: the macOS menu bar
+// (Cocoa) must run its event loop there, and the daemon gives it that goroutine.
+func init() { runtime.LockOSThread() }
 
 func main() {
 	os.Exit(cli.Run(newRoot(), os.Args[1:]))
@@ -65,10 +68,10 @@ func runDaemon(ctx context.Context, noMenuBar bool) error {
 }
 
 // newMenuBar returns the menu bar factory for the daemon: the real menu bar,
-// warning in the last seconds of each phase as the default settings do.
+// warning in the last seconds of each phase as each session's settings say.
 func newMenuBar(log daemon.EventLogger) func(menubar.Controller) daemon.MenuBar {
 	return func(c menubar.Controller) daemon.MenuBar {
-		return menubar.New(c, machine.DefaultSettings().Warn, clock.NewReal(), slog.New(slog.NewTextHandler(logWriter{log}, nil)))
+		return menubar.New(c, clock.NewReal(), slog.New(slog.NewTextHandler(logWriter{log}, nil)))
 	}
 }
 

@@ -43,7 +43,7 @@ func New(settings Settings, c clock.Clock, b *bus.Bus[Event]) (*Machine, error) 
 		bus:      b,
 		plan:     NewPlan(settings),
 		commands: make(chan command),
-		state:    State{Status: StatusIdle, Lives: settings.Lives},
+		state:    State{Status: StatusIdle, Lives: settings.Lives, Warn: settings.Warn},
 	}, nil
 }
 

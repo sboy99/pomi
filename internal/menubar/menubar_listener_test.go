@@ -22,11 +22,13 @@ type fakeTray struct {
 	icons   []Icon
 	titles  []string
 	menus   []menuModel
+	labels  []labelUpdate
 	quits   int
 	onClick func(itemKind)
 	ready   chan struct{}
 	stop    chan struct{}
 	runErr  error
+	runs    int
 }
 
 func newFakeTray() *fakeTray {
@@ -36,6 +38,7 @@ func newFakeTray() *fakeTray {
 func (f *fakeTray) Run(onReady func(), onClick func(itemKind)) error {
 	f.mu.Lock()
 	f.onClick = onClick
+	f.runs++
 	f.mu.Unlock()
 	if f.runErr != nil {
 		return f.runErr
@@ -53,6 +56,17 @@ func (f *fakeTray) SetTitle(t string) {
 	f.mu.Unlock()
 }
 func (f *fakeTray) SetMenu(m menuModel) { f.mu.Lock(); f.menus = append(f.menus, m); f.mu.Unlock() }
+func (f *fakeTray) SetLabel(i int, l string) {
+	f.mu.Lock()
+	f.labels = append(f.labels, labelUpdate{i, l})
+	f.mu.Unlock()
+}
+
+type labelUpdate struct {
+	index int
+	label string
+}
+
 func (f *fakeTray) Quit() {
 	f.mu.Lock()
 	f.quits++
@@ -119,7 +133,7 @@ func start(t *testing.T) *harness {
 		done: make(chan error, 1),
 	}
 	logger := slog.New(slog.NewTextHandler(h.logs, nil))
-	h.mb = newMenuBar(h.tray, h.ctl, warn, h.clk, logger)
+	h.mb = newMenuBar(h.tray, h.ctl, h.clk, logger)
 	go func() { h.done <- h.mb.Run() }()
 	<-h.tray.ready
 	t.Cleanup(h.mb.Close)
@@ -244,7 +258,7 @@ func TestCloseStopsTrayAndRun(t *testing.T) {
 func TestRunReturnsTrayError(t *testing.T) {
 	tr := newFakeTray()
 	tr.runErr = errors.New("no tray")
-	mb := newMenuBar(tr, &fakeController{}, warn, clock.NewFake(time.Unix(0, 0)), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	mb := newMenuBar(tr, &fakeController{}, clock.NewFake(time.Unix(0, 0)), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err := mb.Run(); err == nil {
 		t.Error("want error")
 	}
@@ -258,5 +272,76 @@ func waitFor(t *testing.T, cond func() bool) {
 			t.Fatal("condition not met")
 		}
 		time.Sleep(time.Millisecond)
+	}
+}
+
+func TestSecondPassedUpdatesLabelWithoutRebuildingMenu(t *testing.T) {
+	h := start(t)
+	h.mb.OnEvent(ev(machine.EventPhaseStarted, running(machine.PhaseFocus, 25*time.Minute)))
+	_, _, before := h.tray.snapshot()
+	h.mb.OnEvent(ev(machine.EventSecondPassed, running(machine.PhaseFocus, 25*time.Minute-time.Second)))
+	_, _, after := h.tray.snapshot()
+	if after != before {
+		t.Errorf("SetMenu calls = %d, want %d (label-only change)", after, before)
+	}
+	h.tray.mu.Lock()
+	defer h.tray.mu.Unlock()
+	if len(h.tray.labels) != 1 || h.tray.labels[0] != (labelUpdate{0, "Pomo 0 · 24:59"}) {
+		t.Errorf("labels = %v", h.tray.labels)
+	}
+}
+
+func TestStructureChangeStillRebuildsMenu(t *testing.T) {
+	h := start(t)
+	s := running(machine.PhaseFocus, time.Minute)
+	h.mb.OnEvent(ev(machine.EventPhaseStarted, s))
+	_, _, before := h.tray.snapshot()
+	h.mb.OnEvent(ev(machine.EventPaused, withStatus(s, machine.StatusPaused)))
+	if _, _, after := h.tray.snapshot(); after != before+1 {
+		t.Errorf("SetMenu calls = %d, want %d", after, before+1)
+	}
+}
+
+func TestStoppedSessionReturnsToIdleAtOnce(t *testing.T) {
+	h := start(t)
+	h.mb.OnEvent(ev(machine.EventPhaseStarted, running(machine.PhaseFocus, time.Minute)))
+	e := ev(machine.EventSessionEnded, withStatus(running(machine.PhaseFocus, time.Minute), machine.StatusDone))
+	e.Stopped = true
+	h.mb.OnEvent(e)
+	icons, titles, _ := h.tray.snapshot()
+	if icons[len(icons)-1] != IconIdle || titles[len(titles)-1] != "" {
+		t.Errorf("icons=%v titles=%q, want idle", icons, titles)
+	}
+}
+
+func TestBellWindowFollowsStateWarn(t *testing.T) {
+	h := start(t)
+	s := running(machine.PhaseFocus, 8*time.Second)
+	s.Warn = 10 * time.Second
+	h.mb.OnEvent(ev(machine.EventSecondPassed, s))
+	_, titles, _ := h.tray.snapshot()
+	if got := titles[len(titles)-1]; got != "🔔 0:08" {
+		t.Errorf("title = %q, want bell", got)
+	}
+}
+
+func TestCloseBeforeRunMakesRunReturn(t *testing.T) {
+	tr := newFakeTray()
+	mb := newMenuBar(tr, &fakeController{}, clock.NewFake(time.Unix(0, 0)), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	mb.Close()
+	done := make(chan error, 1)
+	go func() { done <- mb.Run() }()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Errorf("Run = %v, want nil", err)
+		}
+		tr.mu.Lock()
+		defer tr.mu.Unlock()
+		if tr.runs != 0 {
+			t.Errorf("tray.Run called %d times after Close, want 0", tr.runs)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("Run blocked after Close")
 	}
 }
