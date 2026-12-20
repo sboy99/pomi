@@ -7,7 +7,7 @@ Go module `github.com/sboy99/pomi` (Go 1.27). Early skeleton: packages are docum
 ```
 AGENTS.md                   project context (CLAUDE.md imports it)
 cmd/pomi/                   binary entrypoint
-internal/                   packages (doc.go stubs): bus, cli, clock, config, daemon, ipc, machine, menubar, notify, sound, view
+internal/                   packages (doc.go stubs): app, bus, cli, clock, config, daemon, ipc, machine, menubar, notify, sound, view
 tools/gensounds/            sound asset generator
 Makefile                    build, test, lint, fmt, check
 .golangci.yml               lint config
