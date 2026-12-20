@@ -114,7 +114,7 @@ func (m *Machine) handleStop(final *State) error {
 	if !m.active() {
 		return ErrNotRunning
 	}
-	m.finish()
+	m.finish(true)
 	*final = m.state
 	return nil
 }

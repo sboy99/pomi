@@ -30,7 +30,7 @@ type Phase struct {
 func (m *Machine) startPhase() {
 	phase, ok := m.plan.Next(m.phaseIndex)
 	if !ok {
-		m.finish()
+		m.finish(false)
 		return
 	}
 	m.state = m.state.begin(phase, m.plan.Lives(), m.clock.Now())
@@ -66,12 +66,13 @@ func (m *Machine) endPhase() {
 }
 
 // finish marks the session done and publishes session_ended exactly once.
-func (m *Machine) finish() {
+// stopped says it ended by Stop or cancel rather than by completing the plan.
+func (m *Machine) finish(stopped bool) {
 	if m.state.Status == StatusDone {
 		return
 	}
 	m.stopTimers()
 	m.cues = nil
 	m.state = m.state.finish()
-	m.publish(Event{Kind: EventSessionEnded})
+	m.publish(Event{Kind: EventSessionEnded, Stopped: stopped})
 }

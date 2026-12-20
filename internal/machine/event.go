@@ -32,6 +32,9 @@ type Event struct {
 	Kind EventKind
 	// Cue is the cue that fired; set only for EventCueFired.
 	Cue CueKind
+	// Stopped is set on EventSessionEnded when the session was stopped or
+	// cancelled rather than finishing its plan.
+	Stopped bool
 	// State is a copy of the machine state at publish time.
 	State State
 	// At is the clock's Now() when the event was published.

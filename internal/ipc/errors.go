@@ -70,8 +70,7 @@ func CodeOf(err error) Code {
 			return m.code
 		}
 	}
-	var ie *Error
-	if errors.As(err, &ie) {
+	if ie, ok := errors.AsType[*Error](err); ok {
 		return ie.Code
 	}
 	return CodeInternal

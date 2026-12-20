@@ -157,7 +157,7 @@ func TestFailedRotationKeepsLoggingToTheFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for i := 0; i < 4; i++ {
+	for i := range 4 {
 		l.Logf(at, "daemon", "line %d", i)
 	}
 

@@ -4,18 +4,26 @@ package main
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"runtime"
+	"strings"
 
 	"github.com/sboy99/pomi/internal/app"
 	"github.com/sboy99/pomi/internal/cli"
+	"github.com/sboy99/pomi/internal/clock"
 	"github.com/sboy99/pomi/internal/daemon"
 	"github.com/sboy99/pomi/internal/ipc"
+	"github.com/sboy99/pomi/internal/menubar"
 	"github.com/spf13/cobra"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
 var version = "dev"
+
+// init pins the main goroutine to the main OS thread: the macOS menu bar
+// (Cocoa) must run its event loop there, and the daemon gives it that goroutine.
+func init() { runtime.LockOSThread() }
 
 func main() {
 	os.Exit(cli.Run(newRoot(), os.Args[1:]))
@@ -41,7 +49,7 @@ func attachedStarter(client *ipc.Client) *app.Attached {
 }
 
 // runDaemon serves the daemon until shutdown, idle timeout or ctx is cancelled.
-func runDaemon(ctx context.Context) error {
+func runDaemon(ctx context.Context, noMenuBar bool) error {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return fmt.Errorf("find home dir: %w", err)
@@ -52,5 +60,25 @@ func runDaemon(ctx context.Context) error {
 	}
 	defer func() { _ = logger.Close() }()
 	d := daemon.New(daemon.NewAppFactory(), logger, logger.Diagnostics(nil))
-	return d.Run(ctx, daemon.Options{SocketPath: ipc.SocketPath(), LockPath: ipc.LockPath()})
+	opts := daemon.Options{SocketPath: ipc.SocketPath(), LockPath: ipc.LockPath()}
+	if !noMenuBar && menubar.Available() {
+		opts.MenuBar = newMenuBar(logger.Diagnostics(nil))
+	}
+	return d.Run(ctx, opts)
+}
+
+// newMenuBar returns the menu bar factory for the daemon: the real menu bar,
+// warning in the last seconds of each phase as each session's settings say.
+func newMenuBar(log daemon.EventLogger) func(menubar.Controller) daemon.MenuBar {
+	return func(c menubar.Controller) daemon.MenuBar {
+		return menubar.New(c, clock.NewReal(), slog.New(slog.NewTextHandler(logWriter{log}, nil)))
+	}
+}
+
+// logWriter sends slog output to the daemon log.
+type logWriter struct{ log daemon.EventLogger }
+
+func (w logWriter) Write(p []byte) (int, error) {
+	w.log.Logf("%s", strings.TrimRight(string(p), "\n"))
+	return len(p), nil
 }

@@ -19,7 +19,7 @@ type Starter interface {
 
 // NewRoot builds the pomi root command; start hands work to starter and the
 // control commands to remote; the hidden daemon command runs daemonRun.
-func NewRoot(version string, starter Starter, remote Remote, daemonRun func(context.Context) error) *cobra.Command {
+func NewRoot(version string, starter Starter, remote Remote, daemonRun func(ctx context.Context, noMenuBar bool) error) *cobra.Command {
 	root := &cobra.Command{
 		Use:           "pomi",
 		Short:         msgRootShort,
@@ -72,12 +72,10 @@ type userFacing interface {
 
 // errorLine words err for stderr: user-facing messages as is, others prefixed.
 func errorLine(err error) string {
-	var ue *userError
-	if errors.As(err, &ue) {
+	if ue, ok := errors.AsType[*userError](err); ok {
 		return ue.message
 	}
-	var uf userFacing
-	if errors.As(err, &uf) {
+	if _, ok := errors.AsType[userFacing](err); ok {
 		return err.Error()
 	}
 	return msgErrorPrefix + err.Error()

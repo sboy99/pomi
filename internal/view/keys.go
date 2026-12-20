@@ -3,6 +3,7 @@ package view
 import (
 	"context"
 	"io"
+	"slices"
 
 	"github.com/sboy99/pomi/internal/machine"
 )
@@ -44,10 +45,8 @@ func (k *Keys) Listen(ctx context.Context) error {
 			if !ok {
 				return nil
 			}
-			for _, b := range chunk {
-				if k.handle(b) {
-					return nil
-				}
+			if slices.ContainsFunc(chunk, k.handle) {
+				return nil
 			}
 		}
 	}

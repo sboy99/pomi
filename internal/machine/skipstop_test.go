@@ -180,3 +180,51 @@ func TestSkipAndStopRejectNonActiveStatus(t *testing.T) {
 		t.Fatalf("handleStop = %v", err)
 	}
 }
+
+func TestSessionEndedMarksStopOnlyWhenStopped(t *testing.T) {
+	stopped := newRig(t, testSettings())
+	stopped.start()
+	if _, err := stopped.m.Stop(); err != nil {
+		t.Fatalf("Stop: %v", err)
+	}
+	_ = stopped.result()
+	if !lastOfKind(stopped.rec.all(), EventSessionEnded).Stopped {
+		t.Error("session_ended after Stop should be marked Stopped")
+	}
+
+	natural := newRig(t, testSettings())
+	natural.start()
+	natural.clk.Advance(PresetShort.Focus)
+	natural.clk.BlockUntil(2)
+	natural.clk.Advance(PresetShort.Break)
+	_ = natural.result()
+	if lastOfKind(natural.rec.all(), EventSessionEnded).Stopped {
+		t.Error("session_ended after the plan finished must not be marked Stopped")
+	}
+}
+
+func lastOfKind(evs []Event, k EventKind) Event {
+	var out Event
+	for _, e := range evs {
+		if e.Kind == k {
+			out = e
+		}
+	}
+	return out
+}
+
+func TestStateCarriesConfiguredWarn(t *testing.T) {
+	s := testSettings()
+	s.Warn = 17 * time.Second
+	r := newRig(t, s)
+	r.start()
+	st, err := r.m.State()
+	if err != nil {
+		t.Fatalf("State: %v", err)
+	}
+	if st.Warn != 17*time.Second {
+		t.Errorf("State.Warn = %v, want 17s", st.Warn)
+	}
+	_, _ = r.m.Stop()
+	_ = r.result()
+}

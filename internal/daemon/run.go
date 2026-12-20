@@ -11,6 +11,7 @@ import (
 
 	"github.com/sboy99/pomi/internal/clock"
 	"github.com/sboy99/pomi/internal/ipc"
+	"github.com/sboy99/pomi/internal/menubar"
 )
 
 // IdleTimeout is how long the daemon waits with no session before exiting.
@@ -27,6 +28,10 @@ type Options struct {
 	LockPath   string
 	// Clock drives the idle timeout; nil means the real clock.
 	Clock clock.Clock
+	// MenuBar, if non-nil, builds the menu bar the daemon shows. It gets the
+	// daemon as its Controller. Run hands the calling goroutine to it, so on
+	// macOS call Run from the main goroutine.
+	MenuBar func(menubar.Controller) MenuBar
 }
 
 // Run creates the lock and socket directories, holds the single-instance lock, then serves until shutdown, idle
@@ -49,6 +54,9 @@ func (d *Daemon) Run(ctx context.Context, opts Options) error {
 		return nil
 	}
 	defer release()
+	if opts.MenuBar != nil {
+		return d.serveWithMenu(ctx, opts)
+	}
 	return d.serve(ctx, opts)
 }
 
@@ -113,7 +121,7 @@ func (d *Daemon) watchIdle(ctx context.Context, clk clock.Clock, idle chan<- str
 		}
 		select {
 		case <-clk.After(IdleTimeout):
-			if d.active() == nil {
+			if d.active() == nil && !d.hasMenuBar() {
 				close(idle)
 				return
 			}
