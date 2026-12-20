@@ -30,12 +30,7 @@ func (f *fakeHandler) Handle(_ context.Context, req ipc.Request) ipc.Response {
 // paths to 104 bytes) and returns the socket path.
 func startServer(t *testing.T, h ipc.Handler) string {
 	t.Helper()
-	dir, err := os.MkdirTemp("/tmp", "pomi")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	path := filepath.Join(dir, "s.sock")
+	path := filepath.Join(shortDir(t), "s.sock")
 	ln, err := ipc.Listen(path)
 	if err != nil {
 		t.Fatal(err)
@@ -203,5 +198,16 @@ func TestClientWithoutServerReportsDaemonNotRunning(t *testing.T) {
 func TestClientDefaultTimeout(t *testing.T) {
 	if got := ipc.NewClient("x").Timeout; got != 3*time.Second {
 		t.Fatalf("Timeout = %v, want 3s", got)
+	}
+}
+
+func TestOtherDialErrorsAreNotReportedAsDaemonNotRunning(t *testing.T) {
+	tooLong := "/tmp/" + strings.Repeat("x", 300)
+	c := ipc.NewClient(tooLong)
+
+	_, err := c.Do(ipc.NewRequest(ipc.ActionPing))
+
+	if err == nil || errors.Is(err, ipc.ErrDaemonNotRunning) {
+		t.Fatalf("err = %v, want a non-ErrDaemonNotRunning dial error", err)
 	}
 }

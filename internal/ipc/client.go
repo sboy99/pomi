@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"os"
+	"syscall"
 	"time"
 
 	"github.com/sboy99/pomi/internal/machine"
@@ -16,6 +18,9 @@ const DefaultTimeout = 3 * time.Second
 
 // ErrDaemonNotRunning means nothing is listening on the socket.
 var ErrDaemonNotRunning = errors.New("daemon not running")
+
+// ErrMissingState means an ok reply that should carry state did not.
+var ErrMissingState = errors.New("reply carries no state")
 
 // Client sends one request per connection to the daemon socket.
 type Client struct {
@@ -31,7 +36,10 @@ func NewClient(path string) *Client { return &Client{Path: path, Timeout: Defaul
 func (c *Client) Do(req Request) (Response, error) {
 	conn, err := net.DialTimeout("unix", c.Path, c.Timeout)
 	if err != nil {
-		return Response{}, fmt.Errorf("%w: %v", ErrDaemonNotRunning, err)
+		if errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ECONNREFUSED) {
+			return Response{}, fmt.Errorf("%w: %v", ErrDaemonNotRunning, err)
+		}
+		return Response{}, fmt.Errorf("dial daemon: %w", err)
 	}
 	defer func() { _ = conn.Close() }()
 	if err := conn.SetDeadline(time.Now().Add(c.Timeout)); err != nil {
@@ -56,9 +64,6 @@ func (c *Client) Ping() error {
 	_, err := c.Do(NewRequest(ActionPing))
 	return err
 }
-
-// ErrMissingState means an ok reply that should carry state did not.
-var ErrMissingState = errors.New("reply carries no state")
 
 // Start asks the daemon to begin a session and returns its first state.
 func (c *Client) Start(s machine.Settings, hush, noNotify bool) (machine.State, error) {

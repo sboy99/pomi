@@ -3,9 +3,11 @@ package ipc_test
 import (
 	"context"
 	"errors"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
 	"time"
 
@@ -68,12 +70,10 @@ func TestSilentClientHitsDeadlineAndOthersAreServed(t *testing.T) {
 		t.Fatalf("other client blocked by silent one: %v", err)
 	}
 
-	// The server drops the connection once its deadline passes: we see EOF,
-	// not our own (much later) read timeout.
+	// The server answers with a read error and closes once its deadline
+	// passes: we reach EOF, not our own (much later) read timeout.
 	_ = silent.SetReadDeadline(time.Now().Add(2 * time.Second))
-	_, err = silent.Read(make([]byte, 16))
-	var ne net.Error
-	if err == nil || (errors.As(err, &ne) && ne.Timeout()) {
+	if _, err := io.ReadAll(silent); err != nil {
 		t.Fatalf("silent connection not closed by server deadline: %v", err)
 	}
 }
@@ -117,5 +117,79 @@ func TestServeWaitsForOpenConnectionsOnCancel(t *testing.T) {
 	}
 	if err := <-pinged; err != nil {
 		t.Fatalf("in-flight request lost: %v", err)
+	}
+}
+
+func TestListenNeverExposesSocketWithLooseMode(t *testing.T) {
+	path := filepath.Join(shortDir(t), "s.sock")
+	old := syscall.Umask(0)
+	t.Cleanup(func() { syscall.Umask(old) })
+	var modeAtBind os.FileMode
+	t.Cleanup(ipc.SetAfterBind(func(p string) {
+		if info, err := os.Lstat(p); err == nil {
+			modeAtBind = info.Mode().Perm()
+		}
+	}))
+
+	ln, err := ipc.Listen(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = ln.Close() }()
+
+	if modeAtBind != 0o600 {
+		t.Fatalf("mode at bind = %o, want 600", modeAtBind)
+	}
+}
+
+func TestListenLeavesNonSocketFileAlone(t *testing.T) {
+	path := filepath.Join(shortDir(t), "s.sock")
+	if err := os.WriteFile(path, []byte("precious"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	ln, err := ipc.Listen(path)
+
+	if err == nil {
+		_ = ln.Close()
+		t.Fatal("Listen succeeded over a regular file")
+	}
+	data, readErr := os.ReadFile(path)
+	if readErr != nil || string(data) != "precious" {
+		t.Fatalf("file was touched: %q, %v", data, readErr)
+	}
+}
+
+func TestListenLeavesDirectoryAlone(t *testing.T) {
+	path := filepath.Join(shortDir(t), "s.sock")
+	if err := os.Mkdir(path, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	if ln, err := ipc.Listen(path); err == nil {
+		_ = ln.Close()
+		t.Fatal("Listen succeeded over a directory")
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("directory removed: %v", err)
+	}
+}
+
+// slowHandler takes longer than the connection deadline to answer.
+type slowHandler struct{ delay time.Duration }
+
+func (s slowHandler) Handle(context.Context, ipc.Request) ipc.Response {
+	time.Sleep(s.delay)
+	return ipc.OKResponse(nil)
+}
+
+func TestSlowHandlerStillDeliversReply(t *testing.T) {
+	t.Cleanup(ipc.SetConnDeadline(200 * time.Millisecond))
+	path := startServer(t, slowHandler{delay: 350 * time.Millisecond})
+	c := ipc.NewClient(path)
+	c.Timeout = 3 * time.Second
+
+	if err := c.Ping(); err != nil {
+		t.Fatalf("reply lost after slow handler: %v", err)
 	}
 }

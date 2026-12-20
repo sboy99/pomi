@@ -2,6 +2,8 @@ package ipc_test
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/sboy99/pomi/internal/ipc"
@@ -130,5 +132,29 @@ func TestStartRequestCarriesSettingsAndFlags(t *testing.T) {
 	}
 	if *out.Settings != machine.DefaultSettings() {
 		t.Fatalf("settings = %+v", *out.Settings)
+	}
+}
+
+func TestErrorResponseSendsOnlyMessageForIPCError(t *testing.T) {
+	resp := ipc.ErrorResponse(&ipc.Error{Code: ipc.CodeVersionMismatch, Message: "protocol version 9, want 1"})
+
+	if resp.Error != "protocol version 9, want 1" {
+		t.Fatalf("Error = %q, want bare message", resp.Error)
+	}
+	if got, want := resp.Err().Error(), "version_mismatch: protocol version 9, want 1"; got != want {
+		t.Fatalf("client error = %q, want %q", got, want)
+	}
+}
+
+func TestWrappedMachineErrorMessageIsNotDoubled(t *testing.T) {
+	resp := ipc.ErrorResponse(fmt.Errorf("pause: %w", machine.ErrNotRunning))
+
+	err := resp.Err()
+
+	if !errors.Is(err, machine.ErrNotRunning) {
+		t.Fatalf("err = %v, want ErrNotRunning", err)
+	}
+	if got, want := err.Error(), "pause: "+machine.ErrNotRunning.Error(); got != want {
+		t.Fatalf("message = %q, want %q", got, want)
 	}
 }
