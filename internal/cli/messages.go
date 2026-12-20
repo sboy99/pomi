@@ -9,11 +9,11 @@ const (
 	msgErrorPrefix  = "Pomi: "
 
 	flagMoodUsage     = "session mood: kitten (short) or tiger (long)"
-	flagPomoUsage     = "focus length, e.g. 25m"
-	flagDoroUsage     = "break length, e.g. 5m"
-	flagLivesUsage    = "number of rounds; 0 runs until stopped"
-	flagWhiskersUsage = "warn this long before a phase ends; 0 turns it off"
-	flagNoPawsUsage   = "silence the countdown ticks"
-	flagHushUsage     = "silence sound"
+	flagPomoUsage     = "focus length, e.g. 25m (also --focus, --work)"
+	flagDoroUsage     = "break length, e.g. 5m (also --break, --rest)"
+	flagLivesUsage    = "number of rounds; 0 runs until stopped (also --rounds)"
+	flagWhiskersUsage = "warn this long before a phase ends; 0 turns it off (also --warn)"
+	flagNoPawsUsage   = "silence the countdown ticks (also --no-ticks)"
+	flagHushUsage     = "silence sound (also --mute, --silent)"
 	flagNoNotifyUsage = "disable notifications"
 )
