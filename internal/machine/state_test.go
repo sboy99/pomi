@@ -132,3 +132,24 @@ func TestDroppableOnlyForSecondPassed(t *testing.T) {
 		}
 	}
 }
+
+func TestStatusIsValid(t *testing.T) {
+	for _, s := range []Status{StatusIdle, StatusRunning, StatusPaused, StatusDone} {
+		if !s.IsValid() {
+			t.Errorf("status %q reported invalid", s)
+		}
+	}
+	if Status("bogus").IsValid() {
+		t.Error("unknown status reported valid")
+	}
+}
+
+func TestStatusValuesAreSpelledAsSpecified(t *testing.T) {
+	got := []Status{StatusIdle, StatusRunning, StatusPaused, StatusDone}
+	want := []string{"idle", "running", "paused", "done"}
+	for i := range want {
+		if string(got[i]) != want[i] {
+			t.Errorf("value %d = %q, want %q", i, got[i], want[i])
+		}
+	}
+}

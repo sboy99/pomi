@@ -105,3 +105,24 @@ func TestCuesForWarnAndCountdownTie(t *testing.T) {
 	got := cuesFor(Phase{PhaseBreak, time.Minute, 1}, Settings{Warn: 4 * sec})
 	assertCues(t, got, join(one(CueWarn, time.Minute-4*sec), one(CueCountdown, time.Minute-4*sec), one(CueEnd, time.Minute)))
 }
+
+func TestCueKindIsValid(t *testing.T) {
+	for _, k := range []CueKind{CueStart, CueTick, CueWarn, CueCountdown, CueEnd} {
+		if !k.IsValid() {
+			t.Errorf("cue %q reported invalid", k)
+		}
+	}
+	if CueKind("").IsValid() {
+		t.Error("unknown cue kind reported valid")
+	}
+}
+
+func TestCueKindValuesAreSpelledAsSpecified(t *testing.T) {
+	got := []CueKind{CueStart, CueTick, CueWarn, CueCountdown, CueEnd}
+	want := []string{"start", "tick", "warn", "countdown", "end"}
+	for i := range want {
+		if string(got[i]) != want[i] {
+			t.Errorf("value %d = %q, want %q", i, got[i], want[i])
+		}
+	}
+}

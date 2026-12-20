@@ -1,6 +1,9 @@
 package bus
 
-import "sync"
+import (
+	"slices"
+	"sync"
+)
 
 // DefaultBuffer is the inbox size used when Options.Buffer is not positive.
 const DefaultBuffer = 64
@@ -53,11 +56,7 @@ func (b *Bus[T]) Subscribe(l Listener[T]) {
 	}
 	s := newSubscription(l, b.opts.Buffer)
 	b.subs = append(b.subs, s)
-	b.wg.Add(1)
-	go func() {
-		defer b.wg.Done()
-		s.run()
-	}()
+	b.wg.Go(s.run)
 }
 
 // Publish delivers e to every subscriber's inbox. When an inbox is full, a
@@ -85,11 +84,7 @@ func (b *Bus[T]) Publish(e T) {
 func waitForRoom[T any](full []*subscription[T], e T) {
 	var wg sync.WaitGroup
 	for _, s := range full {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			s.enqueueWait(e)
-		}()
+		wg.Go(func() { s.enqueueWait(e) })
 	}
 	wg.Wait()
 }
@@ -103,7 +98,7 @@ func (b *Bus[T]) beginPublish() ([]*subscription[T], bool) {
 		return nil, false
 	}
 	b.pubs.Add(1)
-	return b.subs[:len(b.subs):len(b.subs)], true
+	return slices.Clip(b.subs), true
 }
 
 // Close stops accepting events, waits for in-flight publishes, then waits

@@ -1,17 +1,5 @@
 package machine
 
-import "time"
-
-// Phase is one focus or break stretch of a session.
-type Phase struct {
-	// Kind says whether this is focus or break.
-	Kind PhaseKind
-	// Length is how long the phase lasts.
-	Length time.Duration
-	// Life is the 1-based life this phase belongs to.
-	Life int
-}
-
 // Plan is the immutable sequence of phases for a session. Life n is focus n
 // followed by break n.
 type Plan struct {

@@ -1,5 +1,29 @@
 package machine
 
+import "time"
+
+// PhaseKind says whether a phase is focus time or a break.
+type PhaseKind string
+
+// Phase kinds.
+const (
+	PhaseFocus PhaseKind = "focus"
+	PhaseBreak PhaseKind = "break"
+)
+
+// IsValid reports whether k is a known phase kind.
+func (k PhaseKind) IsValid() bool { return k == PhaseFocus || k == PhaseBreak }
+
+// Phase is one focus or break stretch of a session.
+type Phase struct {
+	// Kind says whether this is focus or break.
+	Kind PhaseKind
+	// Length is how long the phase lasts.
+	Length time.Duration
+	// Life is the 1-based life this phase belongs to.
+	Life int
+}
+
 // startPhase begins the phase at phaseIndex: it resets state, loads the cues,
 // publishes phase_started, arms the second timer, fires the cues due at
 // offset 0 and arms the cue timer. It finishes the session when the plan has no such phase.
@@ -50,11 +74,4 @@ func (m *Machine) finish() {
 	m.cues = nil
 	m.state = m.state.finish()
 	m.publish(Event{Kind: EventSessionEnded})
-}
-
-// publish stamps e with a copy of the state and the clock's time, and sends it.
-func (m *Machine) publish(e Event) {
-	e.State = m.state
-	e.At = m.clock.Now()
-	m.bus.Publish(e)
 }

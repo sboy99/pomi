@@ -2,6 +2,26 @@ package machine
 
 import "time"
 
+// Status is the lifecycle status of a session.
+type Status string
+
+// Statuses.
+const (
+	StatusIdle    Status = "idle"
+	StatusRunning Status = "running"
+	StatusPaused  Status = "paused"
+	StatusDone    Status = "done"
+)
+
+// IsValid reports whether s is a known status.
+func (s Status) IsValid() bool {
+	switch s {
+	case StatusIdle, StatusRunning, StatusPaused, StatusDone:
+		return true
+	}
+	return false
+}
+
 // State is a snapshot of the session. It is a plain value: the machine's
 // goroutine is its only writer and every published copy is independent.
 //

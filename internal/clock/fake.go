@@ -1,7 +1,7 @@
 package clock
 
 import (
-	"sort"
+	"slices"
 	"sync"
 	"time"
 )
@@ -44,8 +44,8 @@ func (f *Fake) After(d time.Duration) <-chan time.Time {
 		return ch
 	}
 	f.waiters = append(f.waiters, waiter{deadline: f.now.Add(d), ch: ch})
-	sort.SliceStable(f.waiters, func(i, j int) bool {
-		return f.waiters[i].deadline.Before(f.waiters[j].deadline)
+	slices.SortStableFunc(f.waiters, func(a, b waiter) int {
+		return a.deadline.Compare(b.deadline)
 	})
 	f.changed.Broadcast()
 	return ch
