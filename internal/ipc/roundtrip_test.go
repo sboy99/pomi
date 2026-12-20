@@ -205,3 +205,14 @@ func TestClientDefaultTimeout(t *testing.T) {
 		t.Fatalf("Timeout = %v, want 3s", got)
 	}
 }
+
+func TestOtherDialErrorsAreNotReportedAsDaemonNotRunning(t *testing.T) {
+	tooLong := "/tmp/" + strings.Repeat("x", 300)
+	c := ipc.NewClient(tooLong)
+
+	_, err := c.Do(ipc.NewRequest(ipc.ActionPing))
+
+	if err == nil || errors.Is(err, ipc.ErrDaemonNotRunning) {
+		t.Fatalf("err = %v, want a non-ErrDaemonNotRunning dial error", err)
+	}
+}
