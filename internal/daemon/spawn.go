@@ -15,6 +15,12 @@ const (
 	SpawnTimeout = 3 * time.Second
 )
 
+// Subcommands of the pomi binary that run the daemon.
+const (
+	daemonCommand    = "daemon"
+	daemonRunCommand = "run"
+)
+
 // ErrSpawnTimeout means the daemon was started but never answered a ping.
 var ErrSpawnTimeout = errors.New("daemon did not become ready in time")
 
@@ -47,7 +53,7 @@ func (s Spawner) EnsureRunning() error {
 // StartDetached runs `<exe> daemon run` in a new session with stdio on
 // /dev/null, and does not wait for it.
 func StartDetached(exe string) error {
-	cmd := exec.Command(exe, "daemon", "run")
+	cmd := exec.Command(exe, daemonCommand, daemonRunCommand)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := cmd.Start(); err != nil {
 		return err

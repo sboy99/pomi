@@ -26,31 +26,44 @@ func shortDir(t *testing.T) string {
 	return dir
 }
 
+func openTestLogger(t *testing.T, opts Options) (*Logger, string) {
+	t.Helper()
+	path := filepath.Join(filepath.Dir(opts.LockPath), "pomi.log")
+	lg, err := OpenLogger(path, MaxLogBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = lg.Close() })
+	return lg, path
+}
+
 func testOptions(t *testing.T) Options {
 	t.Helper()
 	dir := shortDir(t)
 	return Options{
 		SocketPath: filepath.Join(dir, "s.sock"),
 		LockPath:   filepath.Join(dir, "s.lock"),
-		LogPath:    filepath.Join(dir, "pomi.log"),
 		Clock:      clock.NewFake(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)),
 	}
 }
 
 // running is a daemon whose Run is executing in a goroutine.
 type running struct {
-	d      *Daemon
-	ff     *fakeFactory
-	opts   Options
-	client *ipc.Client
-	cancel context.CancelFunc
-	result chan error
+	d       *Daemon
+	ff      *fakeFactory
+	opts    Options
+	logPath string
+	client  *ipc.Client
+	cancel  context.CancelFunc
+	result  chan error
 }
 
 func startRun(t *testing.T) *running {
 	t.Helper()
 	ff := &fakeFactory{}
-	r := &running{d: New(ff.New, nil, nil), ff: ff, opts: testOptions(t), result: make(chan error, 1)}
+	opts := testOptions(t)
+	lg, logPath := openTestLogger(t, opts)
+	r := &running{d: New(ff.New, lg, lg.Diagnostics(opts.Clock)), ff: ff, opts: opts, logPath: logPath, result: make(chan error, 1)}
 	ctx, cancel := context.WithCancel(context.Background())
 	r.cancel = cancel
 	t.Cleanup(cancel)
@@ -74,7 +87,7 @@ func (r *running) wantExit(t *testing.T) {
 
 func (r *running) logText(t *testing.T) string {
 	t.Helper()
-	b, err := os.ReadFile(r.opts.LogPath)
+	b, err := os.ReadFile(r.logPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +170,6 @@ func TestSecondRunReturnsNilWithoutServing(t *testing.T) {
 	first := startRun(t)
 	opts := first.opts
 	opts.SocketPath = filepath.Join(filepath.Dir(opts.SocketPath), "other.sock")
-	opts.LogPath = filepath.Join(filepath.Dir(opts.LogPath), "other.log")
 
 	if err := New(first.ff.New, nil, nil).Run(context.Background(), opts); err != nil {
 		t.Fatalf("second Run = %v, want nil", err)
@@ -212,20 +224,12 @@ func TestIdleTimeoutIsMeasuredFromTheSessionEnd(t *testing.T) {
 
 func TestRunReportsLockPathError(t *testing.T) {
 	opts := testOptions(t)
-	opts.LockPath = filepath.Join(opts.LockPath, "no", "such", "dir")
-	if err := New((&fakeFactory{}).New, nil, nil).Run(context.Background(), opts); err == nil {
-		t.Fatal("Run succeeded with an unusable lock path")
-	}
-}
-
-func TestRunReportsLogPathError(t *testing.T) {
-	opts := testOptions(t)
-	if err := os.WriteFile(opts.LogPath, nil, 0o600); err != nil {
+	if err := os.WriteFile(opts.LockPath, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	opts.LogPath = filepath.Join(opts.LogPath, "sub", "pomi.log")
+	opts.LockPath = filepath.Join(opts.LockPath, "sub", "s.lock")
 	if err := New((&fakeFactory{}).New, nil, nil).Run(context.Background(), opts); err == nil {
-		t.Fatal("Run succeeded with an unusable log path")
+		t.Fatal("Run succeeded with an unusable lock path")
 	}
 }
 
@@ -234,10 +238,12 @@ func TestRunLogsAndReturnsListenError(t *testing.T) {
 	if err := os.WriteFile(opts.SocketPath, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := New((&fakeFactory{}).New, nil, nil).Run(context.Background(), opts); err == nil {
+	lg, logPath := openTestLogger(t, opts)
+	d := New((&fakeFactory{}).New, lg, lg.Diagnostics(opts.Clock))
+	if err := d.Run(context.Background(), opts); err == nil {
 		t.Fatal("Run succeeded although the socket path is not a socket")
 	}
-	b, _ := os.ReadFile(opts.LogPath)
+	b, _ := os.ReadFile(logPath)
 	if !strings.Contains(string(b), "error") {
 		t.Fatalf("log lacks the error:\n%s", b)
 	}
@@ -252,12 +258,6 @@ func TestShutdownWithoutRunStopsNothing(t *testing.T) {
 	case <-d.shutdown:
 	default:
 		t.Fatal("shutdown was not signalled")
-	}
-}
-
-func TestNewAppFactoryIsTheRealFactory(t *testing.T) {
-	if NewAppFactory() == nil {
-		t.Fatal("NewAppFactory returned nil")
 	}
 }
 
@@ -283,5 +283,21 @@ func TestNewSpawnerBuildsFromPing(t *testing.T) {
 	sp := NewSpawner(func() error { return nil }, "pomi")
 	if sp.Ping == nil || sp.Start == nil || sp.Sleep == nil {
 		t.Fatalf("spawner has nil hooks: %+v", sp)
+	}
+}
+
+func TestRunCreatesMissingLockAndSocketDirs(t *testing.T) {
+	opts := testOptions(t)
+	base := filepath.Dir(opts.LockPath)
+	opts.LockPath = filepath.Join(base, "a", "lock", "s.lock")
+	opts.SocketPath = filepath.Join(base, "b", "s.sock")
+	ctx, cancel := context.WithCancel(context.Background())
+	result := make(chan error, 1)
+	go func() { result <- New((&fakeFactory{}).New, nil, nil).Run(ctx, opts) }()
+	client := ipc.NewClient(opts.SocketPath)
+	eventually(t, func() bool { return client.Ping() == nil })
+	cancel()
+	if err := <-result; err != nil {
+		t.Fatalf("Run = %v", err)
 	}
 }

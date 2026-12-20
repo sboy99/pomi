@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -15,31 +16,30 @@ import (
 // IdleTimeout is how long the daemon waits with no session before exiting.
 const IdleTimeout = 30 * time.Minute
 
-const lockFileMode = 0o600
+const (
+	lockFileMode = 0o600
+	runDirMode   = 0o700
+)
 
 // Options configures Run.
 type Options struct {
 	SocketPath string
 	LockPath   string
-	LogPath    string
 	// Clock drives the idle timeout; nil means the real clock.
 	Clock clock.Clock
 }
 
-// clockLog writes diagnostic lines to a Logger under the name "daemon".
-type clockLog struct {
-	l   *Logger
-	clk clock.Clock
-}
-
-func (c clockLog) Logf(format string, args ...any) { c.l.Logf(c.clk.Now(), "daemon", format, args...) }
-
-// Run holds the single-instance lock, then serves until shutdown, idle
+// Run creates the lock and socket directories, holds the single-instance lock, then serves until shutdown, idle
 // timeout or ctx cancellation. It returns nil at once when another daemon
 // already holds the lock.
 func (d *Daemon) Run(ctx context.Context, opts Options) error {
 	if opts.Clock == nil {
 		opts.Clock = clock.NewReal()
+	}
+	for _, path := range []string{opts.LockPath, opts.SocketPath} {
+		if err := os.MkdirAll(filepath.Dir(path), runDirMode); err != nil {
+			return fmt.Errorf("create run dir: %w", err)
+		}
 	}
 	release, held, err := acquireLock(opts.LockPath)
 	if err != nil {
@@ -49,13 +49,6 @@ func (d *Daemon) Run(ctx context.Context, opts Options) error {
 		return nil
 	}
 	defer release()
-
-	lg, err := OpenLogger(opts.LogPath, MaxLogBytes)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = lg.Close() }()
-	d.logger, d.log = lg, clockLog{l: lg, clk: opts.Clock}
 	return d.serve(ctx, opts)
 }
 

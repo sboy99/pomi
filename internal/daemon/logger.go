@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/sboy99/pomi/internal/clock"
 	"github.com/sboy99/pomi/internal/machine"
 )
 
@@ -15,13 +16,14 @@ const MaxLogBytes int64 = 1 << 20
 
 const (
 	logDirMode  = 0o755
+	goosDarwin  = "darwin"
 	logFileMode = 0o644
 	timeLayout  = time.RFC3339
 )
 
 // DefaultLogPath returns the log file path for goos under home.
 func DefaultLogPath(goos, home string) string {
-	if goos == "darwin" {
+	if goos == goosDarwin {
 		return filepath.Join(home, "Library", "Logs", "pomi.log")
 	}
 	return filepath.Join(home, ".local", "state", "pomi", "pomi.log")
@@ -64,6 +66,23 @@ func (l *Logger) open() error {
 	return nil
 }
 
+// clockLog writes diagnostic lines under the name "daemon", stamped by clk.
+type clockLog struct {
+	l   *Logger
+	clk clock.Clock
+}
+
+func (c clockLog) Logf(format string, args ...any) { c.l.Logf(c.clk.Now(), "daemon", format, args...) }
+
+// Diagnostics returns an EventLogger writing daemon lines to l, timed by clk
+// (the real clock when nil).
+func (l *Logger) Diagnostics(clk clock.Clock) EventLogger {
+	if clk == nil {
+		clk = clock.NewReal()
+	}
+	return clockLog{l: l, clk: clk}
+}
+
 // OnEvent logs e, except the per-second event. It implements bus.Listener.
 func (l *Logger) OnEvent(e machine.Event) {
 	if e.Kind == machine.EventSecondPassed {
@@ -83,13 +102,18 @@ func (l *Logger) Logf(at time.Time, name, format string, args ...any) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.file == nil {
-		return
+		if err := l.open(); err != nil {
+			fmt.Fprintf(os.Stderr, "pomi: reopen log: %v\n", err)
+			return
+		}
 	}
 	if l.size > 0 && l.size+int64(len(line)) > l.maxBytes {
 		if err := l.rotate(); err != nil {
 			fmt.Fprintf(os.Stderr, "pomi: rotate log: %v\n", err)
-			return
 		}
+	}
+	if l.file == nil {
+		return
 	}
 	n, err := l.file.WriteString(line)
 	l.size += int64(n)
@@ -98,15 +122,23 @@ func (l *Logger) Logf(at time.Time, name, format string, args ...any) {
 	}
 }
 
+// rotate moves the log aside and starts a fresh file. If the rename fails the
+// current file stays open and keeps receiving lines. If only the reopen fails,
+// file is nil and the next write tries to open it again.
 func (l *Logger) rotate() error {
-	if err := l.file.Close(); err != nil {
-		return fmt.Errorf("close log: %w", err)
-	}
-	l.file = nil
 	if err := os.Rename(l.path, l.path+".1"); err != nil {
 		return fmt.Errorf("rename log: %w", err)
 	}
-	return l.open()
+	old := l.file
+	l.file = nil
+	closeErr := old.Close()
+	if err := l.open(); err != nil {
+		return err
+	}
+	if closeErr != nil {
+		return fmt.Errorf("close log: %w", closeErr)
+	}
+	return nil
 }
 
 // Close closes the log file. Later writes are dropped.

@@ -40,15 +40,15 @@ func (a appSession) Skip() error                   { return a.s.Machine.Skip() }
 func (a appSession) Stop() (machine.State, error)  { return a.s.Machine.Stop() }
 func (a appSession) State() (machine.State, error) { return a.s.Machine.State() }
 
-// NewAppSession is the production SessionFactory, backed by app.NewSession.
-func NewAppSession(settings machine.Settings, options config.Options, extra ...bus.Listener[machine.Event]) (Session, error) {
-	s, err := app.NewSession(settings, options, extra...)
-	if err != nil {
-		return nil, err
+// NewAppFactory returns the production SessionFactory: it builds an
+// app.NewSession from the request's options, so Hush mutes sound and NoNotify
+// suppresses notifications.
+func NewAppFactory() SessionFactory {
+	return func(settings machine.Settings, options config.Options, extra ...bus.Listener[machine.Event]) (Session, error) {
+		s, err := app.NewSession(settings, options, extra...)
+		if err != nil {
+			return nil, err
+		}
+		return appSession{s: s}, nil
 	}
-	return appSession{s: s}, nil
 }
-
-// NewAppFactory returns the production SessionFactory: app.NewSession with the
-// request's hush and no-notify options.
-func NewAppFactory() SessionFactory { return NewAppSession }

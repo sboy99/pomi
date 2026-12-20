@@ -147,3 +147,24 @@ func TestDefaultLogPath(t *testing.T) {
 		}
 	}
 }
+
+func TestFailedRotationKeepsLoggingToTheFile(t *testing.T) {
+	l, path := newLogger(t, 60)
+	if err := os.MkdirAll(path+".1", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(path+".1", "keep"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	for i := 0; i < 4; i++ {
+		l.Logf(at, "daemon", "line %d", i)
+	}
+
+	got := readFile(t, path)
+	for _, want := range []string{"line 0", "line 3"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("log lost %q after failed rotation:\n%s", want, got)
+		}
+	}
+}
