@@ -8,13 +8,14 @@ import (
 )
 
 const (
-	// yieldSpins bounds how long Advance waits for a consumer to drain a
-	// fired timer before moving on; it keeps Advance from hanging when
-	// nobody reads the channel.
-	yieldSpins = 10000
-	// settleSpins gives the consumer a few more scheduler turns to act on
-	// what it received, while Now() still shows the deadline.
-	settleSpins = 50
+	// settleTimeout bounds, in real time, how long Advance waits after a
+	// firing for the consumer to react by arming or stopping a timer. It is
+	// only reached when the consumer reacts with neither (for example a
+	// final firing), so it is a ceiling, not a typical cost.
+	settleTimeout = 100 * time.Millisecond
+	// drainTimeout bounds how long Advance waits for a consumer to receive
+	// a fired timer; it keeps Advance from hanging when nobody reads.
+	drainTimeout = 100 * time.Millisecond
 )
 
 // Fake is a manually driven Clock for tests. Time only moves on Advance.
@@ -23,6 +24,7 @@ type Fake struct {
 	armed *sync.Cond
 	now   time.Time
 	live  []*fakeTimer
+	gen   uint64 // bumped whenever a timer is armed or stopped
 }
 
 // NewFake returns a Fake whose Now() starts at start.
@@ -44,24 +46,28 @@ func (f *Fake) NewTimer(d time.Duration) Timer {
 	defer f.mu.Unlock()
 	t := &fakeTimer{f: f, deadline: f.now.Add(d), ch: make(chan time.Time, 1)}
 	f.live = append(f.live, t)
+	f.gen++
 	f.armed.Broadcast()
 	return t
 }
 
 // Advance moves time forward by d. Due timers fire in deadline order; Now()
-// reports each deadline while it fires, and Advance yields after each firing
-// so the consumer can handle it before the next one.
+// reports each deadline while it fires. After each firing Advance waits until
+// the consumer has received it and then until the consumer arms or stops a
+// timer (the sign it has acted on the firing), bounded by settleTimeout when
+// it does neither. So one large Advance can cross several phases of a
+// consumer that re-arms from its own goroutine.
 func (f *Fake) Advance(d time.Duration) {
 	f.mu.Lock()
 	target := f.now.Add(d)
 	f.mu.Unlock()
 
 	for {
-		t := f.fireNext(target)
+		t, gen := f.fireNext(target)
 		if t == nil {
 			break
 		}
-		yieldUntilDrained(t.ch)
+		f.awaitConsumer(t.ch, gen)
 	}
 
 	f.mu.Lock()
@@ -70,28 +76,38 @@ func (f *Fake) Advance(d time.Duration) {
 }
 
 // fireNext fires the earliest timer due by target, or returns nil if none.
-func (f *Fake) fireNext(target time.Time) *fakeTimer {
+// It also returns the arm/stop generation observed just after firing.
+func (f *Fake) fireNext(target time.Time) (*fakeTimer, uint64) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if len(f.live) == 0 {
-		return nil
+		return nil, 0
 	}
 	sort.SliceStable(f.live, func(i, j int) bool { return f.live[i].deadline.Before(f.live[j].deadline) })
 	next := f.live[0]
 	if next.deadline.After(target) {
-		return nil
+		return nil, 0
 	}
 	f.live = f.live[1:]
 	f.now = next.deadline
 	next.ch <- next.deadline
-	return next
+	return next, f.gen
 }
 
-func yieldUntilDrained(ch chan time.Time) {
-	for i := 0; i < yieldSpins && len(ch) > 0; i++ {
-		runtime.Gosched()
-	}
-	for i := 0; i < settleSpins; i++ {
+// awaitConsumer waits for ch to be received from, then for a timer to be
+// armed or stopped after generation gen, each bounded in real time.
+func (f *Fake) awaitConsumer(ch chan time.Time, gen uint64) {
+	spinUntil(drainTimeout, func() bool { return len(ch) == 0 })
+	spinUntil(settleTimeout, func() bool {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		return f.gen != gen
+	})
+}
+
+func spinUntil(limit time.Duration, done func() bool) {
+	deadline := time.Now().Add(limit)
+	for !done() && time.Now().Before(deadline) {
 		runtime.Gosched()
 	}
 }
@@ -121,6 +137,7 @@ func (t *fakeTimer) Stop() bool {
 	for i, l := range t.f.live {
 		if l == t {
 			t.f.live = append(t.f.live[:i:i], t.f.live[i+1:]...)
+			t.f.gen++
 			return true
 		}
 	}
