@@ -1,3 +1,4 @@
+// Command pomi is the Pomi command-line entry point.
 package main
 
 import (
