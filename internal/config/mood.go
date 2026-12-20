@@ -30,7 +30,7 @@ func ParseMood(s string) (Mood, error) {
 	if mood, ok := moodAliases[strings.ToLower(strings.TrimSpace(s))]; ok {
 		return mood, nil
 	}
-	return "", fmt.Errorf("--mood %q: unknown mood; valid moods are %s, %s", s, MoodKitten, MoodTiger)
+	return "", fmt.Errorf("--mood %q: unknown mood; valid moods are %s (short, classic), %s (long, deep)", s, MoodKitten, MoodTiger)
 }
 
 // IsValid reports whether m is a known mood.

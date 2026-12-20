@@ -33,7 +33,7 @@ func TestParseDurationAcceptsLenientForms(t *testing.T) {
 }
 
 func TestParseDurationRejectsBadValues(t *testing.T) {
-	for _, in := range []string{"", "0", "0m", "-5", "-5m", "abc", "4o", "1.5", "m"} {
+	for _, in := range []string{"", "0", "0m", "-5", "-5m", "abc", "4o", "1.5", "m", "99999999999999", "-99999999999999"} {
 		_, err := config.ParseDuration(in)
 		if err == nil {
 			t.Errorf("ParseDuration(%q) succeeded, want error", in)

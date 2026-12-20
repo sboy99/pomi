@@ -47,7 +47,7 @@ func TestParseMoodRejectsUnknownNamingFlagAndListingValidMoods(t *testing.T) {
 		t.Fatal("expected error for unknown mood")
 	}
 	msg := err.Error()
-	for _, want := range []string{`--mood "lion"`, "kitten", "tiger"} {
+	for _, want := range []string{`--mood "lion"`, "kitten", "tiger", "short", "classic", "long", "deep"} {
 		if !strings.Contains(msg, want) {
 			t.Errorf("error %q missing %q", msg, want)
 		}

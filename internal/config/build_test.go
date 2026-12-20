@@ -105,10 +105,21 @@ func TestBuildValidationErrorsKeepSentinelAndHideFieldNames(t *testing.T) {
 func TestFlagForField(t *testing.T) {
 	for field, want := range map[string]string{
 		"focus": "--pomo", "break": "--doro", "lives": "--lives",
-		"warn": "--whiskers", "ticks": "--no-paws/ticks", "other": "other",
+		"warn": "--whiskers", "ticks": "--no-paws",
 	} {
-		if got := flagForField(field); got != want {
-			t.Errorf("flagForField(%q) = %q, want %q", field, got, want)
+		got, ok := flagForField(field)
+		if !ok || got != want {
+			t.Errorf("flagForField(%q) = %q, %v, want %q", field, got, ok, want)
 		}
+	}
+	if _, ok := flagForField("other"); ok {
+		t.Error("flagForField(other) should report unknown")
+	}
+}
+
+func TestValidateHidesUnknownFieldNames(t *testing.T) {
+	err := validateErr(&machine.FieldError{Field: "secret", Msg: "is bad"})
+	if !errors.Is(err, machine.ErrInvalidSettings) || strings.Contains(err.Error(), "secret") {
+		t.Errorf("err = %v", err)
 	}
 }

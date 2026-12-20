@@ -2,6 +2,7 @@ package config
 
 import (
 	"errors"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -24,7 +25,10 @@ func ParseDuration(s string) (time.Duration, error) {
 }
 
 func parseLength(s string) (time.Duration, bool) {
-	if minutes, err := strconv.Atoi(s); err == nil {
+	if minutes, err := strconv.ParseInt(s, 10, 64); err == nil {
+		if minutes > math.MaxInt64/int64(time.Minute) || minutes < math.MinInt64/int64(time.Minute) {
+			return 0, false
+		}
 		return time.Duration(minutes) * time.Minute, true
 	}
 	d, err := time.ParseDuration(s)

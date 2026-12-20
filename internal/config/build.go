@@ -1,16 +1,14 @@
 package config
 
 import (
+	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/sboy99/pomi/internal/machine"
 )
 
 const defaultTicks = 10 * time.Second
-
-const invalidSettingsPrefix = "invalid settings: "
 
 // Flags holds the raw values the user typed, before defaults. An empty Pomo
 // or Doro means "take the length from the mood".
@@ -61,21 +59,23 @@ func settingsFromMood(name string) (machine.Settings, error) {
 }
 
 func applyLengths(s machine.Settings, pomo, doro string) (machine.Settings, error) {
-	if pomo != "" {
-		d, err := parseFlagDuration("--pomo", pomo)
-		if err != nil {
-			return s, err
-		}
-		s.Preset.Focus = d
+	if err := parseInto("--pomo", pomo, &s.Preset.Focus); err != nil {
+		return s, err
 	}
-	if doro != "" {
-		d, err := parseFlagDuration("--doro", doro)
-		if err != nil {
-			return s, err
-		}
-		s.Preset.Break = d
+	return s, parseInto("--doro", doro, &s.Preset.Break)
+}
+
+// parseInto leaves dst untouched when raw is empty.
+func parseInto(flag, raw string, dst *time.Duration) error {
+	if raw == "" {
+		return nil
 	}
-	return s, nil
+	d, err := parseFlagDuration(flag, raw)
+	if err != nil {
+		return err
+	}
+	*dst = d
+	return nil
 }
 
 func parseFlagDuration(flag, raw string) (time.Duration, error) {
@@ -107,29 +107,24 @@ func applyTicks(s machine.Settings, noPaws bool) machine.Settings {
 // validate runs Settings.Validate and rewrites the field name in its error
 // to the flag that controls it.
 func validate(s machine.Settings) error {
-	err := s.Validate()
-	if err == nil {
-		return nil
-	}
-	field, rest, ok := strings.Cut(strings.TrimPrefix(err.Error(), invalidSettingsPrefix), " ")
-	if !ok {
-		return err
-	}
-	return fmt.Errorf("%w: %s %s", machine.ErrInvalidSettings, flagForField(field), rest)
+	return validateErr(s.Validate())
 }
 
-func flagForField(field string) string {
-	switch field {
-	case "focus":
-		return "--pomo"
-	case "break":
-		return "--doro"
-	case "lives":
-		return "--lives"
-	case "warn":
-		return "--whiskers"
-	case "ticks":
-		return "--no-paws/ticks"
+func validateErr(err error) error {
+	var fe *machine.FieldError
+	if !errors.As(err, &fe) {
+		return err
 	}
-	return field
+	if flag, ok := flagForField(fe.Field); ok {
+		return fmt.Errorf("%w: %s %s", machine.ErrInvalidSettings, flag, fe.Msg)
+	}
+	return fmt.Errorf("%w: %s", machine.ErrInvalidSettings, fe.Msg)
+}
+
+func flagForField(field string) (string, bool) {
+	flag, ok := map[string]string{
+		"focus": "--pomo", "break": "--doro", "lives": "--lives",
+		"warn": "--whiskers", "ticks": "--no-paws",
+	}[field]
+	return flag, ok
 }

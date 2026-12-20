@@ -90,3 +90,16 @@ func TestValidate(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateReturnsFieldError(t *testing.T) {
+	s := machine.DefaultSettings()
+	s.Lives = -1
+	err := s.Validate()
+	var fe *machine.FieldError
+	if !errors.As(err, &fe) || fe.Field != "lives" || fe.Msg == "" {
+		t.Fatalf("err = %v, want FieldError for lives", err)
+	}
+	if !errors.Is(err, machine.ErrInvalidSettings) {
+		t.Errorf("err = %v, want machine.ErrInvalidSettings", err)
+	}
+}
