@@ -70,3 +70,55 @@ func (m *Machine) handleResume() error {
 	m.publish(Event{Kind: EventResumed})
 	return nil
 }
+
+// Skip ends the current phase early, dropping its remaining cues, and starts
+// the next phase or finishes the session. It works while running or paused and
+// returns ErrNotRunning otherwise.
+func (m *Machine) Skip() error { return m.send((*Machine).handleSkip) }
+
+// Stop ends the session and returns its final state; Run then returns nil. It
+// works while running or paused and returns ErrNotRunning otherwise.
+func (m *Machine) Stop() (State, error) {
+	var final State
+	err := m.send(func(m *Machine) error { return m.handleStop(&final) })
+	return final, err
+}
+
+// State returns a copy of the current state and publishes nothing. It returns
+// ErrNotRunning when no session runs.
+func (m *Machine) State() (State, error) {
+	var current State
+	err := m.send(func(m *Machine) error { return m.handleState(&current) })
+	return current, err
+}
+
+// active reports whether a session is running or paused.
+func (m *Machine) active() bool {
+	return m.state.Status == StatusRunning || m.state.Status == StatusPaused
+}
+
+func (m *Machine) handleSkip() error {
+	if !m.active() {
+		return ErrNotRunning
+	}
+	m.syncElapsed()
+	m.cues = nil
+	m.publish(Event{Kind: EventSkipped})
+	m.endPhase()
+	return nil
+}
+
+func (m *Machine) handleStop(final *State) error {
+	if !m.active() {
+		return ErrNotRunning
+	}
+	m.finish()
+	*final = m.state
+	return nil
+}
+
+func (m *Machine) handleState(out *State) error {
+	m.syncElapsed()
+	*out = m.state
+	return nil
+}
