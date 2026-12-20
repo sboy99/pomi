@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/sboy99/pomi/internal/bus"
@@ -54,7 +55,13 @@ func newSession(
 }
 
 // Run runs the machine until it ends, then closes the bus so listeners drain.
+// Cancelling ctx is how a caller stops the session (for example on SIGINT):
+// the machine still publishes its end event, and Run reports success.
 func (s *Session) Run(ctx context.Context) error {
 	defer s.Bus.Close()
-	return s.Machine.Run(ctx)
+	err := s.Machine.Run(ctx)
+	if errors.Is(err, context.Canceled) {
+		return nil
+	}
+	return err
 }
