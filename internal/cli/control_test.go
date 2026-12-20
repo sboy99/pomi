@@ -23,6 +23,10 @@ type fakeRemote struct {
 func (f *fakeRemote) Pause() error  { f.calls = append(f.calls, "pause"); return f.actErr }
 func (f *fakeRemote) Resume() error { f.calls = append(f.calls, "resume"); return f.actErr }
 func (f *fakeRemote) Skip() error   { f.calls = append(f.calls, "skip"); return f.actErr }
+func (f *fakeRemote) Stop() (machine.State, error) {
+	f.calls = append(f.calls, "stop")
+	return f.state, f.actErr
+}
 func (f *fakeRemote) State() (machine.State, error) {
 	f.calls = append(f.calls, "state")
 	return f.state, f.stateErr
@@ -144,5 +148,90 @@ func TestControlStateErrorIsReported(t *testing.T) {
 
 	if code != 1 || stderr != "Pomi isn't running. Start with pomi purr.\n" {
 		t.Errorf("code=%d stderr=%q", code, stderr)
+	}
+}
+
+func TestStatusAndStopAliasesReachRemote(t *testing.T) {
+	cases := map[string][]string{
+		"state": {"peek", "status", "time", "left"},
+		"stop":  {"stop", "quit", "end", "cancel"},
+	}
+	for call, names := range cases {
+		for _, name := range names {
+			t.Run(name, func(t *testing.T) {
+				remote := &fakeRemote{state: focusState(12 * time.Minute)}
+
+				_, stderr, code := runRemote(t, remote, name)
+
+				if code != 0 || stderr != "" {
+					t.Fatalf("code=%d stderr=%q", code, stderr)
+				}
+				if fmt.Sprint(remote.calls) != fmt.Sprint([]string{call}) {
+					t.Errorf("calls = %v, want [%s]", remote.calls, call)
+				}
+			})
+		}
+	}
+}
+
+func TestStatusLines(t *testing.T) {
+	running := func(s machine.State) machine.State { s.Status = machine.StatusRunning; return s }
+	openEnded := running(focusState(12 * time.Minute))
+	openEnded.Lives = 0
+	cases := []struct {
+		name  string
+		state machine.State
+		want  string
+	}{
+		{"running focus", running(focusState(12 * time.Minute)), "Pomi is hunting. 12 minutes left, pomo 2 of 4.\n"},
+		{"running open-ended focus", openEnded, "Pomi is hunting. 12 minutes left, pomo 2.\n"},
+		{"running break", running(breakState(3 * time.Minute)), "Pomi is napping. 3 minutes left, doro after pomo 2.\n"},
+		{"paused", focusState(40 * time.Second), "Pomi is loafing. 40 seconds left.\n"},
+		{"idle", machine.State{Status: machine.StatusIdle}, "Pomi is napping. Nothing is running. Start with pomi purr.\n"},
+		{"done", machine.State{Status: machine.StatusDone}, "Pomi is napping. Nothing is running. Start with pomi purr.\n"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			stdout, _, code := runRemote(t, &fakeRemote{state: c.state}, "peek")
+
+			if code != 0 || stdout != c.want {
+				t.Errorf("code=%d stdout=%q, want %q", code, stdout, c.want)
+			}
+		})
+	}
+}
+
+func TestStopPrintsGoodbyeWithPomoCount(t *testing.T) {
+	cases := []struct {
+		name  string
+		state machine.State
+		want  string
+	}{
+		{"stopped in break", breakState(3 * time.Minute), "Pomi is going home. 2 pomos done.\n"},
+		{"stopped mid focus", focusState(3 * time.Minute), "Pomi is going home. 1 pomo done.\n"},
+		{"stopped in first focus", func() machine.State { s := focusState(time.Minute); s.Life = 1; return s }(), "Pomi is going home. 0 pomos done.\n"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			stdout, _, code := runRemote(t, &fakeRemote{state: c.state}, "stop")
+
+			if code != 0 || stdout != c.want {
+				t.Errorf("code=%d stdout=%q, want %q", code, stdout, c.want)
+			}
+		})
+	}
+}
+
+func TestStatusAndStopWithoutDaemon(t *testing.T) {
+	for _, cmd := range []string{"peek", "stop"} {
+		t.Run(cmd, func(t *testing.T) {
+			remote := &fakeRemote{actErr: ipc.ErrDaemonNotRunning, stateErr: ipc.ErrDaemonNotRunning}
+
+			stdout, stderr, code := runRemote(t, remote, cmd)
+
+			if code != 1 || stdout != "" || stderr != "Pomi isn't running. Start with pomi purr.\n" {
+				t.Errorf("code=%d stdout=%q stderr=%q", code, stdout, stderr)
+			}
+		})
 	}
 }

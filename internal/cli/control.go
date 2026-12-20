@@ -15,6 +15,7 @@ type Remote interface {
 	Pause() error
 	Resume() error
 	Skip() error
+	Stop() (machine.State, error)
 	State() (machine.State, error)
 }
 

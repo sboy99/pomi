@@ -35,6 +35,7 @@ func NewRoot(version string, starter Starter, remote Remote) *cobra.Command {
 	root.SetVersionTemplate(versionLine(version))
 	root.AddCommand(newStartCmd(starter), newVersionCmd(version))
 	root.AddCommand(newControlCmds(remote)...)
+	root.AddCommand(newStatusCmds(remote)...)
 	return root
 }
 
