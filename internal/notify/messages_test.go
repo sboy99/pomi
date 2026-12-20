@@ -1,0 +1,85 @@
+package notify
+
+import (
+	"testing"
+	"time"
+
+	"github.com/sboy99/pomi/internal/machine"
+)
+
+// useZone makes time.Local a fixed UTC+2 zone for the test.
+func useZone(t *testing.T) {
+	t.Helper()
+	orig := time.Local
+	time.Local = time.FixedZone("test", 2*3600)
+	t.Cleanup(func() { time.Local = orig })
+}
+
+func phaseEvent(kind machine.PhaseKind, length time.Duration, life, lives int, endsAt time.Time) machine.Event {
+	return machine.Event{
+		Kind: machine.EventPhaseStarted,
+		State: machine.State{
+			Phase: machine.Phase{Kind: kind, Length: length, Life: life},
+			Life:  life, Lives: lives, EndsAt: endsAt,
+		},
+	}
+}
+
+func TestMessageForPhaseStart(t *testing.T) {
+	useZone(t)
+	endsAt := time.Date(2026, 1, 2, 13, 4, 0, 0, time.UTC) // 3:04 PM at UTC+2
+	tests := []struct {
+		name string
+		ev   machine.Event
+		want Notification
+	}{
+		{"focus with lives", phaseEvent(machine.PhaseFocus, 25*time.Minute, 2, 4, endsAt),
+			Notification{"Pomo 2 of 4 · Pomi is hunting", "Focus for 25 min. Done at 3:04 PM."}},
+		{"focus open-ended", phaseEvent(machine.PhaseFocus, 90*time.Minute, 3, 0, endsAt),
+			Notification{"Pomo 3 · Pomi is hunting", "Focus for 1 h 30 min. Done at 3:04 PM."}},
+		{"break", phaseEvent(machine.PhaseBreak, 5*time.Minute, 2, 4, endsAt),
+			Notification{"Doro time · Pomi is napping", "Break for 5 min. Back at 3:04 PM."}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, ok := messageFor(tt.ev)
+			if !ok || got != tt.want {
+				t.Fatalf("got %+v, %v; want %+v", got, ok, tt.want)
+			}
+		})
+	}
+}
+
+func TestMessageForIgnoresOtherEvents(t *testing.T) {
+	for _, k := range []machine.EventKind{
+		machine.EventPaused, machine.EventResumed, machine.EventSkipped, machine.EventSecondPassed,
+	} {
+		if _, ok := messageFor(machine.Event{Kind: k}); ok {
+			t.Errorf("%s produced a notification", k)
+		}
+	}
+	for _, c := range []machine.CueKind{machine.CueStart, machine.CueTick, machine.CueCountdown, machine.CueEnd} {
+		if _, ok := messageFor(machine.Event{Kind: machine.EventCueFired, Cue: c}); ok {
+			t.Errorf("cue %s produced a notification", c)
+		}
+	}
+}
+
+func TestFormatLength(t *testing.T) {
+	tests := map[time.Duration]string{
+		45 * time.Second: "45 sec", 0: "0 sec", time.Minute: "1 min",
+		25 * time.Minute: "25 min", time.Hour: "1 h", 90 * time.Minute: "1 h 30 min",
+	}
+	for d, want := range tests {
+		if got := formatLength(d); got != want {
+			t.Errorf("formatLength(%v) = %q, want %q", d, got, want)
+		}
+	}
+}
+
+func TestFormatClockUsesLocalTime(t *testing.T) {
+	useZone(t)
+	if got := formatClock(time.Date(2026, 1, 2, 1, 5, 0, 0, time.UTC)); got != "3:05 AM" {
+		t.Errorf("got %q", got)
+	}
+}
