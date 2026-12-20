@@ -69,5 +69,19 @@ func checkLength(field string, d time.Duration) error {
 }
 
 func invalid(field, format string, args ...any) error {
-	return fmt.Errorf("%w: %s %s", ErrInvalidSettings, field, fmt.Sprintf(format, args...))
+	return &FieldError{Field: field, Msg: fmt.Sprintf(format, args...)}
 }
+
+// FieldError reports which settings field failed validation and why. It
+// unwraps to ErrInvalidSettings.
+type FieldError struct {
+	Field string
+	Msg   string
+}
+
+func (e *FieldError) Error() string {
+	return fmt.Sprintf("%v: %s %s", ErrInvalidSettings, e.Field, e.Msg)
+}
+
+// Unwrap lets errors.Is match ErrInvalidSettings.
+func (e *FieldError) Unwrap() error { return ErrInvalidSettings }
