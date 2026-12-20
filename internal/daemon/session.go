@@ -48,3 +48,7 @@ func NewAppSession(settings machine.Settings, options config.Options, extra ...b
 	}
 	return appSession{s: s}, nil
 }
+
+// NewAppFactory returns the production SessionFactory: app.NewSession with the
+// request's hush and no-notify options.
+func NewAppFactory() SessionFactory { return NewAppSession }

@@ -21,6 +21,9 @@ type run struct {
 	session  Session
 	recorder *recorder
 	done     chan struct{}
+	// cancel ends the session's Run context.
+	cancel context.CancelFunc
+	ctx    context.Context
 	// failure is set before done closes when the run panicked.
 	failure error
 }
@@ -35,6 +38,12 @@ type Daemon struct {
 	mu      sync.Mutex
 	current *run
 	last    *machine.State
+
+	// shutdown closes when a shutdown request arrives.
+	shutdown     chan struct{}
+	shutdownOnce sync.Once
+	// activity is nudged whenever a session starts or ends.
+	activity chan struct{}
 }
 
 var _ ipc.Handler = (*Daemon)(nil)
@@ -42,7 +51,13 @@ var _ ipc.Handler = (*Daemon)(nil)
 // New returns a Daemon. logger, if non-nil, listens to every session's events;
 // log, if non-nil, receives diagnostic lines.
 func New(factory SessionFactory, logger bus.Listener[machine.Event], log EventLogger) *Daemon {
-	return &Daemon{factory: factory, logger: logger, log: log}
+	return &Daemon{
+		factory:  factory,
+		logger:   logger,
+		log:      log,
+		shutdown: make(chan struct{}),
+		activity: make(chan struct{}, 1),
+	}
 }
 
 // Handle implements ipc.Handler.
@@ -62,6 +77,8 @@ func (d *Daemon) Handle(ctx context.Context, req ipc.Request) ipc.Response {
 		return d.stop()
 	case ipc.ActionStatus:
 		return d.status()
+	case ipc.ActionShutdown:
+		return d.requestShutdown()
 	}
 	return ipc.ErrorResponse(&ipc.Error{Code: ipc.CodeInvalid, Message: fmt.Sprintf("unsupported action %q", req.Action)})
 }
@@ -110,8 +127,10 @@ func (d *Daemon) launch(settings machine.Settings, options config.Options) (r *r
 	if err != nil {
 		return nil, ipc.ErrorResponse(err), false
 	}
-	r = &run{session: session, recorder: rec, done: make(chan struct{})}
+	runCtx, cancel := context.WithCancel(context.Background())
+	r = &run{session: session, recorder: rec, done: make(chan struct{}), cancel: cancel, ctx: runCtx}
 	d.current = r
+	d.touch()
 	go d.drive(r)
 	return r, ipc.Response{}, true
 }
@@ -134,7 +153,7 @@ func (d *Daemon) drive(r *run) {
 			d.logf("%v", r.failure)
 		}
 	}()
-	if err := r.session.Run(context.Background()); err != nil {
+	if err := r.session.Run(r.ctx); err != nil {
 		d.logf("session ended with error: %v", err)
 	}
 }
@@ -145,7 +164,9 @@ func (d *Daemon) finish(r *run) {
 	d.last = &final
 	d.current = nil
 	d.mu.Unlock()
+	r.cancel()
 	close(r.done)
+	d.touch()
 }
 
 func (d *Daemon) active() *run {
@@ -215,4 +236,33 @@ func (d *Daemon) reply(r *run) ipc.Response {
 		return ipc.ErrorResponse(err)
 	}
 	return ipc.OKResponse(&st)
+}
+
+// touch tells the idle watcher that session activity changed.
+func (d *Daemon) touch() {
+	select {
+	case d.activity <- struct{}{}:
+	default:
+	}
+}
+
+// stopSession cancels any active session and waits briefly for it to end.
+func (d *Daemon) stopSession() {
+	r := d.active()
+	if r == nil {
+		return
+	}
+	r.cancel()
+	select {
+	case <-r.done:
+	case <-time.After(finishWait):
+		d.logf("session did not stop within %s", finishWait)
+	}
+}
+
+// requestShutdown stops any session, then signals Run to exit.
+func (d *Daemon) requestShutdown() ipc.Response {
+	d.stopSession()
+	d.shutdownOnce.Do(func() { close(d.shutdown) })
+	return ipc.OKResponse(nil)
 }
