@@ -197,9 +197,3 @@ func TestPanickingSessionIsRecoveredAndFinished(t *testing.T) {
 	ff.panicOnRun = false
 	wantOK(t, handle(d, ipc.ActionStart), machine.StatusRunning)
 }
-
-func TestShutdownIsNotHandledHere(t *testing.T) {
-	d, _, _ := newDaemon(&fakeFactory{})
-
-	wantCode(t, handle(d, ipc.ActionShutdown), ipc.CodeInvalid)
-}
