@@ -13,20 +13,24 @@ const defaultTicks = 10 * time.Second
 // Flags holds the raw values the user typed, before defaults. An empty Pomo
 // or Doro means "take the length from the mood".
 type Flags struct {
-	Mood     string
-	Pomo     string
-	Doro     string
-	Lives    int
-	Whiskers time.Duration
-	NoPaws   bool
-	Hush     bool
-	NoNotify bool
+	Mood       string
+	Pomo       string
+	Doro       string
+	Lives      int
+	Whiskers   time.Duration
+	NoPaws     bool
+	Hush       bool
+	NoNotify   bool
+	Quiet      bool
+	Foreground bool
 }
 
 // Options holds the non-machine settings that listeners honour.
 type Options struct {
-	Hush     bool
-	NoNotify bool
+	Hush       bool
+	NoNotify   bool
+	Quiet      bool
+	Foreground bool
 }
 
 // Build turns raw flags into validated machine settings plus listener
@@ -45,7 +49,7 @@ func Build(f Flags) (machine.Settings, Options, error) {
 	if err := validate(s); err != nil {
 		return machine.Settings{}, Options{}, err
 	}
-	return s, Options{Hush: f.Hush, NoNotify: f.NoNotify}, nil
+	return s, Options{Hush: f.Hush, NoNotify: f.NoNotify, Quiet: f.Quiet, Foreground: f.Foreground}, nil
 }
 
 func settingsFromMood(name string) (machine.Settings, error) {

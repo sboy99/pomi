@@ -67,6 +67,20 @@ func TestBuildPassesOptionsThrough(t *testing.T) {
 	}
 }
 
+func TestBuildPassesQuietAndForegroundThrough(t *testing.T) {
+	_, o, err := Build(Flags{Mood: "kitten", Quiet: true, Foreground: true})
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	if !o.Quiet || !o.Foreground {
+		t.Errorf("options = %+v", o)
+	}
+	_, o, _ = Build(Flags{Mood: "kitten"})
+	if o.Quiet || o.Foreground {
+		t.Errorf("defaults should be off: %+v", o)
+	}
+}
+
 func TestBuildErrorsNameTheFlag(t *testing.T) {
 	tests := []struct {
 		name  string
