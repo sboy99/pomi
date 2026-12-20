@@ -37,6 +37,9 @@ func New[T any](opts Options[T]) *Bus[T] {
 	if opts.Buffer <= 0 {
 		opts.Buffer = DefaultBuffer
 	}
+	if opts.Droppable == nil {
+		opts.Droppable = func(T) bool { return false }
+	}
 	return &Bus[T]{opts: opts}
 }
 
@@ -48,23 +51,47 @@ func (b *Bus[T]) Subscribe(l Listener[T]) {
 	if b.closed {
 		return
 	}
-	b.subs = append(b.subs, newSubscription(l, b.opts.Buffer, &b.wg))
+	s := newSubscription(l, b.opts.Buffer)
+	b.subs = append(b.subs, s)
+	b.wg.Add(1)
+	go func() {
+		defer b.wg.Done()
+		s.run()
+	}()
 }
 
 // Publish delivers e to every subscriber's inbox. When an inbox is full, a
 // droppable event is dropped for that subscriber and any other event waits for
-// room. Sends happen outside the bus lock, so a slow subscriber never stalls
-// Subscribe or Close bookkeeping. It is a no-op after Close.
+// room. Every inbox is tried first without blocking, and only the full ones
+// are waited on (concurrently), so a stuck subscriber never delays the others
+// or Subscribe/Close bookkeeping. It is a no-op after Close.
 func (b *Bus[T]) Publish(e T) {
 	subs, ok := b.beginPublish()
 	if !ok {
 		return
 	}
 	defer b.pubs.Done()
-	droppable := b.opts.Droppable != nil && b.opts.Droppable(e)
+	droppable := b.opts.Droppable(e)
+	var full []*subscription[T]
 	for _, s := range subs {
-		s.enqueue(e, droppable)
+		if !s.tryEnqueue(e) && !droppable {
+			full = append(full, s)
+		}
 	}
+	waitForRoom(full, e)
+}
+
+// waitForRoom blocks until e is queued on every subscription in full.
+func waitForRoom[T any](full []*subscription[T], e T) {
+	var wg sync.WaitGroup
+	for _, s := range full {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			s.enqueueWait(e)
+		}()
+	}
+	wg.Wait()
 }
 
 // beginPublish snapshots the subscriptions and registers an in-flight
