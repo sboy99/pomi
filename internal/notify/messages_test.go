@@ -132,3 +132,40 @@ func TestFormatRemaining(t *testing.T) {
 		}
 	}
 }
+
+func endEvent(kind machine.PhaseKind, life, lives int, remaining time.Duration) machine.Event {
+	return machine.Event{
+		Kind: machine.EventSessionEnded,
+		State: machine.State{
+			Phase: machine.Phase{Kind: kind},
+			Life:  life, Lives: lives, Remaining: remaining,
+		},
+	}
+}
+
+func TestMessageForSessionEnded(t *testing.T) {
+	done := Notification{"Session done", "All 3 lives done. Nice hunting!"}
+	tests := []struct {
+		name string
+		ev   machine.Event
+		want Notification
+	}{
+		{"all lives done", endEvent(machine.PhaseBreak, 3, 3, 0), done},
+		{"stopped in focus of last life", endEvent(machine.PhaseFocus, 3, 3, 0),
+			Notification{"Session stopped", "Stopped during life 3 of 3."}},
+		{"stopped in break with time left", endEvent(machine.PhaseBreak, 3, 3, time.Second),
+			Notification{"Session stopped", "Stopped during life 3 of 3."}},
+		{"stopped early", endEvent(machine.PhaseBreak, 1, 3, 0),
+			Notification{"Session stopped", "Stopped during life 1 of 3."}},
+		{"open-ended", endEvent(machine.PhaseBreak, 4, 0, 0),
+			Notification{"Session stopped", "Stopped after 4 lives."}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, ok := messageFor(tt.ev)
+			if !ok || got != tt.want {
+				t.Fatalf("got %+v, %v; want %+v", got, ok, tt.want)
+			}
+		})
+	}
+}

@@ -17,6 +17,8 @@ func messageFor(e machine.Event) (Notification, bool) {
 		return phaseStartMessage(e.State), true
 	case e.Kind == machine.EventCueFired && e.Cue == machine.CueWarn:
 		return warnMessage(e.State), true
+	case e.Kind == machine.EventSessionEnded:
+		return sessionEndMessage(e.State), true
 	}
 	return Notification{}, false
 }

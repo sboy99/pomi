@@ -69,3 +69,12 @@ func TestMessengerNotifiesOnWarn(t *testing.T) {
 		t.Fatalf("got %+v", rec.got)
 	}
 }
+
+func TestMessengerNotifiesOnSessionEnded(t *testing.T) {
+	rec := &recordingNotifier{}
+	NewMessenger(rec, MessengerOptions{}).OnEvent(endEvent(machine.PhaseBreak, 2, 2, 0))
+	want := Notification{"Session done", "All 2 lives done. Nice hunting!"}
+	if len(rec.got) != 1 || rec.got[0] != want {
+		t.Fatalf("got %+v", rec.got)
+	}
+}
