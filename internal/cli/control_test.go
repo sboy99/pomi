@@ -2,12 +2,14 @@ package cli_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"testing"
 	"time"
 
 	"github.com/sboy99/pomi/internal/cli"
+	"github.com/sboy99/pomi/internal/config"
 	"github.com/sboy99/pomi/internal/ipc"
 	"github.com/sboy99/pomi/internal/machine"
 )
@@ -222,6 +224,35 @@ func TestStopPrintsGoodbyeWithPomoCount(t *testing.T) {
 				t.Errorf("code=%d stdout=%q, want %q", code, stdout, c.want)
 			}
 		})
+	}
+}
+
+func TestStopWithNothingRunningSaysNotRunningInsteadOfZeroPomos(t *testing.T) {
+	for _, status := range []machine.Status{machine.StatusIdle, machine.StatusDone} {
+		t.Run(string(status), func(t *testing.T) {
+			stdout, _, code := runRemote(t, &fakeRemote{state: machine.State{Status: status}}, "stop")
+
+			if code != 0 || stdout != "Pomi isn't running. Start with pomi purr.\n" {
+				t.Errorf("code=%d stdout=%q", code, stdout)
+			}
+		})
+	}
+}
+
+type userFacingErr struct{}
+
+func (userFacingErr) Error() string { return "Pomi went home unexpectedly" }
+func (userFacingErr) UserFacing()   {}
+
+type failingStarter struct{ err error }
+
+func (f failingStarter) Start(context.Context, machine.Settings, config.Options) error { return f.err }
+
+func TestUserFacingErrorsArePrintedOnceWithoutPrefix(t *testing.T) {
+	_, stderr, code := run(t, failingStarter{userFacingErr{}}, "start")
+
+	if code != 1 || stderr != "Pomi went home unexpectedly\n" {
+		t.Errorf("code=%d stderr=%q", code, stderr)
 	}
 }
 

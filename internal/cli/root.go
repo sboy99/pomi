@@ -63,11 +63,22 @@ func rootArgs(cmd *cobra.Command, args []string) error {
 	return fmt.Errorf(msgUnknownCommand, args[0])
 }
 
+// userFacing marks an error from another package whose text is already a
+// complete message for the user, so it is printed as is.
+type userFacing interface {
+	error
+	UserFacing()
+}
+
 // errorLine words err for stderr: user-facing messages as is, others prefixed.
 func errorLine(err error) string {
 	var ue *userError
 	if errors.As(err, &ue) {
 		return ue.message
+	}
+	var uf userFacing
+	if errors.As(err, &uf) {
+		return err.Error()
 	}
 	return msgErrorPrefix + err.Error()
 }

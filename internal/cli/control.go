@@ -3,10 +3,10 @@ package cli
 import (
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/sboy99/pomi/internal/ipc"
 	"github.com/sboy99/pomi/internal/machine"
+	"github.com/sboy99/pomi/internal/wording"
 	"github.com/spf13/cobra"
 )
 
@@ -83,14 +83,14 @@ func friendlyError(err error) error {
 }
 
 func pausedLine(s machine.State) string {
-	return fmt.Sprintf(msgPaused, formatRemaining(s.Remaining))
+	return fmt.Sprintf(msgPaused, wording.FormatRemaining(s.Remaining))
 }
 
 func resumedLine(s machine.State) string {
 	if s.Phase.Kind == machine.PhaseBreak {
-		return fmt.Sprintf(msgResumedBreak, formatRemaining(s.Remaining))
+		return fmt.Sprintf(msgResumedBreak, wording.FormatRemaining(s.Remaining))
 	}
-	return fmt.Sprintf(msgResumedFocus, formatRemaining(s.Remaining))
+	return fmt.Sprintf(msgResumedFocus, wording.FormatRemaining(s.Remaining))
 }
 
 func skippedLine(s machine.State) string {
@@ -98,24 +98,9 @@ func skippedLine(s machine.State) string {
 	case s.Status == machine.StatusDone:
 		return msgSkippedEnd
 	case s.Phase.Kind == machine.PhaseBreak:
-		return fmt.Sprintf(msgSkippedBreak, formatRemaining(s.Phase.Length))
+		return fmt.Sprintf(msgSkippedBreak, wording.FormatRemaining(s.Phase.Length))
 	case s.Lives == 0:
-		return fmt.Sprintf(msgSkippedFocusOpen, s.Life, formatRemaining(s.Phase.Length))
+		return fmt.Sprintf(msgSkippedFocusOpen, s.Life, wording.FormatRemaining(s.Phase.Length))
 	}
-	return fmt.Sprintf(msgSkippedFocus, s.Life, s.Lives, formatRemaining(s.Phase.Length))
-}
-
-// formatRemaining renders d as "40 seconds", "1 minute" or "12 minutes".
-func formatRemaining(d time.Duration) string {
-	if d < time.Minute {
-		return plural(int(d/time.Second), "second")
-	}
-	return plural(int((d+30*time.Second)/time.Minute), "minute")
-}
-
-func plural(n int, unit string) string {
-	if n == 1 {
-		return fmt.Sprintf("1 %s", unit)
-	}
-	return fmt.Sprintf("%d %ss", n, unit)
+	return fmt.Sprintf(msgSkippedFocus, s.Life, s.Lives, wording.FormatRemaining(s.Phase.Length))
 }

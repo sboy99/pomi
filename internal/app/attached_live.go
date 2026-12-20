@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/sboy99/pomi/internal/ipc"
@@ -17,8 +18,29 @@ import (
 const (
 	pollInterval  = time.Second
 	msgDaemonGone = "Pomi went home unexpectedly"
-	errDaemonGone = "daemon went away"
 )
+
+// daemonGoneError is the attached view's loss of its daemon. Its text is a
+// complete message for the user, so the command line prints it once as is.
+type daemonGoneError struct{ cause error }
+
+func (e *daemonGoneError) Error() string { return msgDaemonGone }
+func (e *daemonGoneError) Unwrap() error { return e.cause }
+
+// UserFacing marks the error text as ready to show without a prefix.
+func (e *daemonGoneError) UserFacing() {}
+
+// isDaemonLoss reports whether err means the daemon is gone or dropped the
+// connection, as opposed to answering with an error.
+func isDaemonLoss(err error) bool {
+	return errors.Is(err, ipc.ErrDaemonNotRunning) ||
+		errors.Is(err, io.EOF) ||
+		errors.Is(err, io.ErrUnexpectedEOF) ||
+		errors.Is(err, syscall.ECONNRESET) ||
+		errors.Is(err, syscall.ECONNREFUSED) ||
+		errors.Is(err, syscall.EPIPE) ||
+		errors.Is(err, os.ErrNotExist)
+}
 
 // liveConfig is the terminal side of the attached view.
 type liveConfig struct {
@@ -29,11 +51,12 @@ type liveConfig struct {
 	ticks func() (<-chan time.Time, func())
 }
 
-// WithTerminal makes the attached view read keys from in, draw to out's
-// style, and use in's terminal for raw mode. It returns a for chaining.
+// WithTerminal returns a copy of a whose attached view reads keys from in,
+// draws in out's style, and uses in's terminal for raw mode.
 func (a *Attached) WithTerminal(in *os.File, out *os.File) *Attached {
-	a.live = liveConfig{term: fileTerminal(in), in: in, style: view.DetectStyle(out)}
-	return a
+	c := *a
+	c.live = liveConfig{term: fileTerminal(in), in: in, style: view.DetectStyle(out)}
+	return &c
 }
 
 func (c liveConfig) startTicks() (<-chan time.Time, func()) {
@@ -83,7 +106,7 @@ func (a *Attached) attach(ctx context.Context, settings machine.Settings, first 
 			defer close(detached)
 			_ = view.NewKeys(detachController{a.client}, a.live.input()).Listen(ctx)
 		}()
-		err := a.poll(ctx, v, viewOut, first, detached)
+		err := a.poll(ctx, v, first, detached)
 		cancel()
 		return err
 	})
@@ -91,7 +114,7 @@ func (a *Attached) attach(ctx context.Context, settings machine.Settings, first 
 
 // poll draws first, then redraws from client.State on every tick.
 func (a *Attached) poll(
-	ctx context.Context, v *view.View, out io.Writer, first machine.State, detached <-chan struct{},
+	ctx context.Context, v *view.View, first machine.State, detached <-chan struct{},
 ) error {
 	ticks, stop := a.live.startTicks()
 	defer stop()
@@ -110,9 +133,8 @@ func (a *Attached) poll(
 		case <-ticks:
 		}
 		next, err := a.client.State()
-		if errors.Is(err, ipc.ErrDaemonNotRunning) {
-			_, _ = fmt.Fprintln(out, msgDaemonGone)
-			return fmt.Errorf("%s: %w", errDaemonGone, err)
+		if isDaemonLoss(err) {
+			return &daemonGoneError{cause: err}
 		}
 		if err != nil {
 			return fmt.Errorf("poll state: %w", err)

@@ -10,13 +10,13 @@ import (
 	"github.com/sboy99/pomi/internal/config"
 	"github.com/sboy99/pomi/internal/ipc"
 	"github.com/sboy99/pomi/internal/machine"
+	"github.com/sboy99/pomi/internal/wording"
 )
 
 const (
 	msgAlreadyPurring = "Pomi is already purring on a session."
-	msgBackground     = "Pomi is purring in the background. Check on her with pomi status."
-	msgPausedStatus   = "%s paused with %s left (life %s)"
-	msgRunningStatus  = "%s, %s left (life %s)"
+	msgBackground     = "Pomi is purring in the background (%s, %s, ends %s). Check on her with pomi peek."
+	msgBackgroundOpen = "Pomi is purring in the background (%s, until stopped). Check on her with pomi peek."
 )
 
 // Ensurer makes sure a daemon is answering. daemon.Spawner satisfies it; app
@@ -55,7 +55,7 @@ func (a *Attached) Start(ctx context.Context, settings machine.Settings, opts co
 		return fmt.Errorf("start session: %w", err)
 	}
 	if opts.Quiet {
-		_, err = fmt.Fprintln(a.out, msgBackground)
+		_, err = fmt.Fprintln(a.out, backgroundLine(settings, started))
 		return err
 	}
 	return a.attach(ctx, settings, started)
@@ -69,24 +69,34 @@ func (a *Attached) reportAlreadyRunning() error {
 	if err != nil {
 		return fmt.Errorf("read status: %w", err)
 	}
-	_, err = fmt.Fprintln(a.out, statusLine(state))
+	_, err = fmt.Fprint(a.out, wording.StatusLine(state))
 	return err
 }
 
-// statusLine summarises state on one line, e.g. "focus, 12:34 left (life 2/4)".
-func statusLine(s machine.State) string {
-	life := fmt.Sprint(s.Life)
-	if s.Lives > 0 {
-		life = fmt.Sprintf("%d/%d", s.Life, s.Lives)
+// backgroundLine words the quiet start: mood, lives and when the session ends.
+func backgroundLine(settings machine.Settings, started machine.State) string {
+	mood := config.DisplayName(settings.Preset)
+	if settings.Lives == 0 {
+		return fmt.Sprintf(msgBackgroundOpen, mood)
 	}
-	left := formatLeft(s.Remaining)
-	if s.Status == machine.StatusPaused {
-		return fmt.Sprintf(msgPausedStatus, s.Phase.Kind, left, life)
-	}
-	return fmt.Sprintf(msgRunningStatus, s.Phase.Kind, left, life)
+	end := sessionEnd(settings, started).Format("15:04")
+	return fmt.Sprintf(msgBackground, mood, livesLabel(settings.Lives), end)
 }
 
-func formatLeft(d time.Duration) string {
-	secs := int(d.Round(time.Second) / time.Second)
-	return fmt.Sprintf("%02d:%02d", secs/60, secs%60)
+func livesLabel(n int) string {
+	if n == 1 {
+		return "1 life"
+	}
+	return fmt.Sprintf("%d lives", n)
+}
+
+// sessionEnd is when the last phase ends: the current phase's end plus every
+// phase still to come, for a session of settings.Lives lives.
+func sessionEnd(settings machine.Settings, started machine.State) time.Time {
+	round := settings.Preset.Focus + settings.Preset.Break
+	rest := time.Duration(max(settings.Lives-started.Life, 0)) * round
+	if started.Phase.Kind == machine.PhaseFocus {
+		rest += settings.Preset.Break
+	}
+	return started.EndsAt.Add(rest)
 }

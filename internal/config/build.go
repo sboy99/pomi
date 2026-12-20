@@ -8,6 +8,8 @@ import (
 	"github.com/sboy99/pomi/internal/machine"
 )
 
+var errQuietForeground = errors.New("--quiet cannot be combined with --foreground: a foreground session has no background to return to")
+
 const defaultTicks = 10 * time.Second
 
 // Flags holds the raw values the user typed, before defaults. An empty Pomo
@@ -36,6 +38,9 @@ type Options struct {
 // Build turns raw flags into validated machine settings plus listener
 // options. Every error names the flag as the user typed it.
 func Build(f Flags) (machine.Settings, Options, error) {
+	if f.Quiet && f.Foreground {
+		return machine.Settings{}, Options{}, errQuietForeground
+	}
 	s, err := settingsFromMood(f.Mood)
 	if err != nil {
 		return machine.Settings{}, Options{}, err
