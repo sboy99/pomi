@@ -1,7 +1,8 @@
 package machine
 
 import (
-	"sort"
+	"cmp"
+	"slices"
 	"time"
 )
 
@@ -10,6 +11,27 @@ const countdownLead = 4 * time.Second
 
 // tickInterval is the spacing between paw ticks.
 const tickInterval = time.Second
+
+// CueKind names a cue fired during a phase.
+type CueKind string
+
+// Cue kinds.
+const (
+	CueStart     CueKind = "start"
+	CueTick      CueKind = "tick"
+	CueWarn      CueKind = "warn"
+	CueCountdown CueKind = "countdown"
+	CueEnd       CueKind = "end"
+)
+
+// IsValid reports whether k is a known cue kind.
+func (k CueKind) IsValid() bool {
+	switch k {
+	case CueStart, CueTick, CueWarn, CueCountdown, CueEnd:
+		return true
+	}
+	return false
+}
 
 // Cue is a sound or signal scheduled at an offset into a phase.
 type Cue struct {
@@ -54,11 +76,11 @@ func cuesFor(p Phase, s Settings) []Cue {
 	add(CueCountdown, p.Length-countdownLead)
 	add(CueEnd, p.Length)
 
-	sort.SliceStable(cues, func(i, j int) bool {
-		if cues[i].Offset != cues[j].Offset {
-			return cues[i].Offset < cues[j].Offset
-		}
-		return cues[i].Kind.rank() < cues[j].Kind.rank()
+	slices.SortStableFunc(cues, func(a, b Cue) int {
+		return cmp.Or(
+			cmp.Compare(a.Offset, b.Offset),
+			cmp.Compare(a.Kind.rank(), b.Kind.rank()),
+		)
 	})
 	return cues
 }
