@@ -103,6 +103,8 @@ func (d *Daemon) start(ctx context.Context, req ipc.Request) ipc.Response {
 		if r.failure != nil {
 			return ipc.ErrorResponse(r.failure)
 		}
+		st := d.lastState()
+		return ipc.OKResponse(&st)
 	case <-ctx.Done():
 		return ipc.ErrorResponse(ctx.Err())
 	}
@@ -198,27 +200,41 @@ func (d *Daemon) stateOf(r *run) (machine.State, error) {
 	}
 }
 
-func (d *Daemon) control(op func(Session) error) ipc.Response {
+// withActive runs fn on the active run, or replies not_running when idle.
+func (d *Daemon) withActive(fn func(*run) ipc.Response) ipc.Response {
 	r := d.active()
 	if r == nil {
 		return ipc.ErrorResponse(machine.ErrNotRunning)
 	}
+	return fn(r)
+}
+
+func (d *Daemon) control(op func(Session) error) ipc.Response {
+	return d.withActive(func(r *run) ipc.Response { return d.applyControl(r, op) })
+}
+
+func (d *Daemon) applyControl(r *run, op func(Session) error) ipc.Response {
 	if err := op(r.session); err != nil {
 		return ipc.ErrorResponse(err)
 	}
 	return d.reply(r)
 }
 
+// stop ends the active session and waits (bounded) for its run to settle, so
+// a start right after does not see the old run as still active.
 func (d *Daemon) stop() ipc.Response {
-	r := d.active()
-	if r == nil {
-		return ipc.ErrorResponse(machine.ErrNotRunning)
-	}
-	st, err := r.session.Stop()
-	if err != nil {
-		return ipc.ErrorResponse(err)
-	}
-	return ipc.OKResponse(&st)
+	return d.withActive(func(r *run) ipc.Response {
+		st, err := r.session.Stop()
+		if err != nil {
+			return ipc.ErrorResponse(err)
+		}
+		select {
+		case <-r.done:
+		case <-time.After(finishWait):
+			d.logf("session did not settle within %s of stop", finishWait)
+		}
+		return ipc.OKResponse(&st)
+	})
 }
 
 func (d *Daemon) status() ipc.Response {

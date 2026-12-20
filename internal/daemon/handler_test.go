@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/sboy99/pomi/internal/ipc"
 	"github.com/sboy99/pomi/internal/machine"
@@ -195,5 +196,31 @@ func TestPanickingSessionIsRecoveredAndFinished(t *testing.T) {
 	wantOK(t, handle(d, ipc.ActionStatus), machine.StatusDone)
 	wantCode(t, handle(d, ipc.ActionPause), ipc.CodeNotRunning)
 	ff.panicOnRun = false
+	wantOK(t, handle(d, ipc.ActionStart), machine.StatusRunning)
+}
+
+func TestPanicReplyIsInternalError(t *testing.T) {
+	d, _, _ := newDaemon(&fakeFactory{panicOnRun: true})
+
+	wantCode(t, handle(d, ipc.ActionStart), ipc.CodeInternal)
+}
+
+func TestSessionEndingBeforeFirstEventIsReportedDoneNotZeroState(t *testing.T) {
+	d, _, _ := newDaemon(&fakeFactory{silent: true})
+
+	r := handle(d, ipc.ActionStart)
+
+	if r.OK && (r.State == nil || r.State.Status != machine.StatusDone) {
+		t.Fatalf("start = %+v, want an error or a done state", r)
+	}
+	wantCode(t, handle(d, ipc.ActionPause), ipc.CodeNotRunning)
+}
+
+func TestStartRightAfterStopCreatesNewSession(t *testing.T) {
+	ff := &fakeFactory{exitDelay: 50 * time.Millisecond}
+	d, _, _ := newDaemon(ff)
+	wantOK(t, handle(d, ipc.ActionStart), machine.StatusRunning)
+	wantOK(t, handle(d, ipc.ActionStop), machine.StatusDone)
+
 	wantOK(t, handle(d, ipc.ActionStart), machine.StatusRunning)
 }

@@ -23,6 +23,8 @@ var (
 type fakeSession struct {
 	extra      []bus.Listener[machine.Event]
 	panicOnRun bool
+	silent     bool
+	exitDelay  time.Duration
 	pauseErr   error
 
 	mu       sync.Mutex
@@ -46,11 +48,15 @@ func (f *fakeSession) Run(ctx context.Context) error {
 	if f.panicOnRun {
 		panic("boom")
 	}
+	if f.silent {
+		return nil
+	}
 	f.emit(machine.EventPhaseStarted, runningState)
 	select {
 	case <-f.release:
 	case <-ctx.Done():
 	}
+	time.Sleep(f.exitDelay)
 	f.mu.Lock()
 	f.finished = true
 	f.state = doneState
@@ -112,6 +118,8 @@ type fakeFactory struct {
 	extraCount []int
 	err        error
 	panicOnRun bool
+	silent     bool
+	exitDelay  time.Duration
 }
 
 func (ff *fakeFactory) New(_ machine.Settings, o config.Options, extra ...bus.Listener[machine.Event]) (Session, error) {
@@ -121,7 +129,7 @@ func (ff *fakeFactory) New(_ machine.Settings, o config.Options, extra ...bus.Li
 		return nil, ff.err
 	}
 	s := newFakeSession(extra)
-	s.panicOnRun = ff.panicOnRun
+	s.panicOnRun, s.silent, s.exitDelay = ff.panicOnRun, ff.silent, ff.exitDelay
 	ff.sessions = append(ff.sessions, s)
 	ff.options = append(ff.options, o)
 	ff.extraCount = append(ff.extraCount, len(extra))
