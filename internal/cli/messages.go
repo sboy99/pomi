@@ -20,7 +20,7 @@ const (
 	msgStatusBreak     = "Pomi is napping. %s left, doro after pomo %d.\n"
 	msgStatusPaused    = "Pomi is loafing. %s left.\n"
 	msgStatusIdle      = "Pomi is napping. Nothing is running. Start with pomi purr.\n"
-	msgGoodbye         = "Pomi is going home. %s done.\n"
+	msgGoodbye         = "Pomi going home. %s done.\n"
 
 	msgPaused           = "Pomi is loafing. %s left.\n"
 	msgResumedFocus     = "Pomi is hunting again. %s left.\n"

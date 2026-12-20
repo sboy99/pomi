@@ -207,9 +207,9 @@ func TestStopPrintsGoodbyeWithPomoCount(t *testing.T) {
 		state machine.State
 		want  string
 	}{
-		{"stopped in break", breakState(3 * time.Minute), "Pomi is going home. 2 pomos done.\n"},
-		{"stopped mid focus", focusState(3 * time.Minute), "Pomi is going home. 1 pomo done.\n"},
-		{"stopped in first focus", func() machine.State { s := focusState(time.Minute); s.Life = 1; return s }(), "Pomi is going home. 0 pomos done.\n"},
+		{"stopped in break", breakState(3 * time.Minute), "Pomi going home. 2 pomos done.\n"},
+		{"stopped mid focus", focusState(3 * time.Minute), "Pomi going home. 1 pomo done.\n"},
+		{"stopped in first focus", func() machine.State { s := focusState(time.Minute); s.Life = 1; return s }(), "Pomi going home. 0 pomos done.\n"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
