@@ -10,15 +10,14 @@ import (
 
 // flagAliases maps each alias to the canonical start flag it stands for.
 var flagAliases = map[string]string{
-	"focus":    "pomo",
-	"work":     "pomo",
-	"break":    "doro",
-	"rest":     "doro",
-	"rounds":   "lives",
-	"warn":     "whiskers",
-	"no-ticks": "no-paws",
-	"mute":     "hush",
-	"silent":   "hush",
+	"focus":  "pomo",
+	"work":   "pomo",
+	"break":  "doro",
+	"rest":   "doro",
+	"rounds": "lives",
+	"warn":   "whiskers",
+	"mute":   "hush",
+	"silent": "hush",
 }
 
 // normalizeAliases rewrites alias flag names to their canonical name, so

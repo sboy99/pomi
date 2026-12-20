@@ -15,7 +15,7 @@ func newTestLibrary(t *testing.T) (lib *Library, override, cache string) {
 }
 
 func TestEmbeddedAssetsArePresent(t *testing.T) {
-	for _, s := range []Sound{Chime, Ping, Countdown, Paw} {
+	for _, s := range []Sound{Chime, Ping, Countdown} {
 		data, err := assets.ReadFile(assetsDir + s.FileName())
 		if err != nil || len(data) == 0 {
 			t.Errorf("asset %s: len=%d err=%v", s, len(data), err)
@@ -80,16 +80,16 @@ func TestLibraryPathRepairsTruncatedCache(t *testing.T) {
 	if err := os.MkdirAll(cache, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	cached := filepath.Join(cache, "paw.wav")
+	cached := filepath.Join(cache, "ping.wav")
 	if err := os.WriteFile(cached, []byte("trunc"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
-	if _, err := lib.Path(Paw); err != nil {
+	if _, err := lib.Path(Ping); err != nil {
 		t.Fatal(err)
 	}
 
-	embedded, _ := assets.ReadFile(assetsDir + "paw.wav")
+	embedded, _ := assets.ReadFile(assetsDir + "ping.wav")
 	got, _ := os.ReadFile(cached)
 	if string(got) != string(embedded) {
 		t.Errorf("cache not repaired: len=%d, want %d", len(got), len(embedded))
@@ -98,7 +98,7 @@ func TestLibraryPathRepairsTruncatedCache(t *testing.T) {
 
 func TestLibraryPathReusesValidCache(t *testing.T) {
 	lib, _, _ := newTestLibrary(t)
-	path, err := lib.Path(Paw)
+	path, err := lib.Path(Ping)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func TestLibraryPathReusesValidCache(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := lib.Path(Paw); err != nil {
+	if _, err := lib.Path(Ping); err != nil {
 		t.Fatalf("second Path() on valid cache: %v", err)
 	}
 

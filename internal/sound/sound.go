@@ -8,13 +8,12 @@ const (
 	Chime     Sound = "start-chime"
 	Ping      Sound = "ping"
 	Countdown Sound = "countdown"
-	Paw       Sound = "paw"
 )
 
 // IsValid reports whether s is a known sound.
 func (s Sound) IsValid() bool {
 	switch s {
-	case Chime, Ping, Countdown, Paw:
+	case Chime, Ping, Countdown:
 		return true
 	}
 	return false

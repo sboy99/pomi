@@ -15,8 +15,8 @@ func TestDefaultSettings(t *testing.T) {
 	if got.Preset != machine.PresetShort {
 		t.Errorf("preset = %+v, want short", got.Preset)
 	}
-	if got.Lives != 4 || got.Warn != 30*time.Second || got.Ticks != 10*time.Second {
-		t.Errorf("defaults = lives %d warn %v ticks %v", got.Lives, got.Warn, got.Ticks)
+	if got.Lives != 4 || got.Warn != 30*time.Second {
+		t.Errorf("defaults = lives %d warn %v", got.Lives, got.Warn)
 	}
 	if err := got.Validate(); err != nil {
 		t.Errorf("defaults invalid: %v", err)
@@ -46,7 +46,7 @@ type validateCase struct {
 }
 
 var validateCases = []validateCase{
-	{"focus at 1m", func(s *machine.Settings) { s.Preset.Focus = time.Minute; s.Warn = 0; s.Ticks = 0 }, ""},
+	{"focus at 1m", func(s *machine.Settings) { s.Preset.Focus = time.Minute; s.Warn = 0 }, ""},
 	{"focus under 1m", func(s *machine.Settings) { s.Preset.Focus = time.Minute - 1 }, "focus"},
 	{"focus at 4h", func(s *machine.Settings) { s.Preset.Focus = 4 * time.Hour }, ""},
 	{"focus over 4h", func(s *machine.Settings) { s.Preset.Focus = 4*time.Hour + 1 }, "focus"},
@@ -61,10 +61,6 @@ var validateCases = []validateCase{
 	{"warn just under break", func(s *machine.Settings) { s.Warn = 5*time.Minute - 1 }, ""},
 	{"warn equals break", func(s *machine.Settings) { s.Warn = 5 * time.Minute }, "warn"},
 	{"warn equals focus", func(s *machine.Settings) { s.Preset.Break = 40 * time.Minute; s.Warn = 25 * time.Minute }, "warn"},
-	{"ticks zero", func(s *machine.Settings) { s.Ticks = 0 }, ""},
-	{"ticks negative", func(s *machine.Settings) { s.Ticks = -time.Second }, "ticks"},
-	{"ticks equals focus", func(s *machine.Settings) { s.Ticks = 25 * time.Minute }, ""},
-	{"ticks over focus", func(s *machine.Settings) { s.Ticks = 25*time.Minute + 1 }, "ticks"},
 }
 
 func TestValidate(t *testing.T) {

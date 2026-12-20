@@ -39,9 +39,6 @@ func TestKittenSessionEmitsExpectedEvents(t *testing.T) {
 		got = append(got, shape(e))
 	}
 	want := []string{"phase:focus", "cue:start"}
-	for range 10 {
-		want = append(want, "cue:tick")
-	}
 	want = append(want, "cue:warn", "cue:countdown", "cue:end",
 		"phase:break", "cue:warn", "cue:countdown", "cue:end", "session_ended")
 	if fmt.Sprint(got) != fmt.Sprint(want) {

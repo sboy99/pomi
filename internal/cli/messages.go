@@ -44,7 +44,6 @@ const (
 	flagDoroUsage       = "break length, e.g. 5m"
 	flagLivesUsage      = "number of rounds; 0 runs until stopped"
 	flagWhiskersUsage   = "warn this long before a phase ends; 0 turns it off"
-	flagNoPawsUsage     = "silence the countdown ticks"
 	flagHushUsage       = "silence sound"
 	flagNoNotifyUsage   = "disable notifications"
 	flagQuietUsage      = "start in the background and return (also --background, -b)"

@@ -13,7 +13,6 @@ func TestFlagAliasesReachSameSettingAsCanonical(t *testing.T) {
 		{"--doro", "--rest", "7m"},
 		{"--lives", "--rounds", "2"},
 		{"--whiskers", "--warn", "10s"},
-		{"--no-paws", "--no-ticks", ""},
 		{"--hush", "--mute", ""},
 		{"--hush", "--silent", ""},
 	}
@@ -52,7 +51,6 @@ func TestHelpListsEachFlagOnceAndNamesAliasesInUsage(t *testing.T) {
 		{"--doro", "--break, --rest"},
 		{"--lives", "--rounds"},
 		{"--whiskers", "--warn"},
-		{"--no-paws", "--no-ticks"},
 		{"--hush", "--mute, --silent"},
 	} {
 		if n := strings.Count(stdout, c.flag+" "); n != 1 {
@@ -67,7 +65,7 @@ func TestHelpListsEachFlagOnceAndNamesAliasesInUsage(t *testing.T) {
 			}
 		}
 	}
-	for _, hidden := range []string{"--focus ", "--work ", "--rest ", "--rounds ", "--warn ", "--mute ", "--silent ", "--no-ticks "} {
+	for _, hidden := range []string{"--focus ", "--work ", "--rest ", "--rounds ", "--warn ", "--mute ", "--silent "} {
 		if strings.Contains(stdout, hidden) {
 			t.Errorf("alias %q appears as its own help entry", hidden)
 		}

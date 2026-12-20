@@ -7,12 +7,11 @@ import (
 	"time"
 )
 
-// shapesWithout returns event shapes minus the given kind and tick cues, whose
-// count depends on how many seconds a test stepped.
+// shapesWithout returns event shapes minus the given kind.
 func shapesWithout(evs []Event, skip EventKind) []string {
 	var out []string
 	for _, e := range evs {
-		if e.Kind != skip && e.Cue != CueTick {
+		if e.Kind != skip {
 			out = append(out, shape(e))
 		}
 	}
