@@ -182,7 +182,8 @@ pomi/
 Key interfaces (declared by the consumer):
 
 ```go
-type Clock interface { Now() time.Time; After(d time.Duration) <-chan time.Time }
+type Clock interface { Now() time.Time; NewTimer(d time.Duration) Timer }
+type Timer interface { C() <-chan time.Time; Stop() bool }
 type Listener interface { OnEvent(e Event) }
 type Player interface { Play(name string) error }
 type Notifier interface { Notify(title, body string) error }
@@ -233,7 +234,7 @@ Branch `pomi-<n>-<slug>`, PR title `POMI-<n>: <title>`. Done = CI green + "Done 
 
 ### Phase 2 · Timer engine
 
-- [ ] **POMI-4 Clock.** Interface, `Real`, `Fake` with `Advance`. _Done when:_ fake-clock tests fire timers in order. _Needs:_ 1.
+- [x] **POMI-4 Clock.** Interface, `Real`, `Fake` with `Advance`. _Done when:_ fake-clock tests fire timers in order. _Needs:_ 1.
 - [ ] **POMI-5 Phases and plan.** `Phase`, `PhaseKind`, `Plan` built from plain values (focus, break, rounds); the agent maps `Settings` to a Plan so `session` never imports `config`. _Done when:_ table tests cover kitten, tiger and custom. _Needs:_ 3.
 - [ ] **POMI-6 Cue schedule.** Cues per section 3. _Done when:_ tests list exact cue times for 25/5 and 50/10, including short-phase skips. _Needs:_ 5.
 - [ ] **POMI-7 Runner.** State machine with Run, Pause, Resume, Skip, Stop, State; emits Events. _Done when:_ every transition is tested with the fake clock, including pause during a countdown. _Needs:_ 4, 6.
