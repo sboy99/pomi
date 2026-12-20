@@ -66,7 +66,7 @@ func Schedule(p Phase, warnLead time.Duration) []Cue {
 		cues = append(cues, Cue{CueCountdown, p.Length - countdownLead})
 	}
 
-	kept := cues[:0]
+	kept := make([]Cue, 0, len(cues))
 	for _, c := range cues {
 		if c.Offset >= 0 && c.Offset < p.Length {
 			kept = append(kept, c)

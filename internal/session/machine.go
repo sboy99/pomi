@@ -68,9 +68,7 @@ func (m *machine) snapshot() State {
 }
 
 func (m *machine) emit(e Event) {
-	if e.State == (State{}) {
-		e.State = m.snapshot()
-	}
+	e.State = m.snapshot()
 	for _, l := range m.r.listeners {
 		l.OnEvent(e)
 	}
@@ -130,10 +128,15 @@ func (m *machine) onTimer() bool {
 	return false
 }
 
-// endPhase books the phase into the summary and moves to the next one.
-func (m *machine) endPhase(natural bool) bool {
+// bookPhase stops the timer and adds the current phase to the summary.
+func (m *machine) bookPhase(ranToCompletion bool) {
 	m.stopTimer()
-	m.summary = m.summary.withPhase(m.phase.Kind, min(m.elapsed(), m.phase.Length), natural)
+	m.summary = m.summary.withPhase(m.phase.Kind, min(m.elapsed(), m.phase.Length), ranToCompletion)
+}
+
+// endPhase books the phase into the summary and moves to the next one.
+func (m *machine) endPhase(ranToCompletion bool) bool {
+	m.bookPhase(ranToCompletion)
 	return m.beginPhase(m.idx + 1)
 }
 
@@ -145,13 +148,12 @@ func (m *machine) finish(reason EndReason) {
 
 // abort ends the session because the context was cancelled.
 func (m *machine) abort() {
-	m.stopTimer()
-	m.summary = m.summary.withPhase(m.phase.Kind, min(m.elapsed(), m.phase.Length), false)
+	m.bookPhase(false)
 	m.finish(ReasonStopped)
 }
 
 func (m *machine) handle(c command) bool {
-	over := false
+	ended := false
 	switch c.kind {
 	case cmdPause:
 		m.pause()
@@ -159,17 +161,17 @@ func (m *machine) handle(c command) bool {
 		m.resume()
 	case cmdSkip:
 		m.emit(Event{Type: EventSkipped})
-		over = m.endPhase(false)
+		ended = m.endPhase(false)
 	case cmdStop:
 		m.abort()
-		over = true
+		ended = true
 	}
 	st := m.snapshot()
-	if over {
+	if ended {
 		st = m.last
 	}
 	c.reply <- st
-	return over
+	return ended
 }
 
 func (m *machine) pause() {
