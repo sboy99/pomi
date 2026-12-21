@@ -10,13 +10,14 @@ import (
 	"github.com/sboy99/pomi/internal/config"
 	"github.com/sboy99/pomi/internal/ipc"
 	"github.com/sboy99/pomi/internal/machine"
+	"github.com/sboy99/pomi/internal/view"
 	"github.com/sboy99/pomi/internal/wording"
 )
 
 const (
 	msgAlreadyPurring = "Pomi is already purring on a session."
-	msgBackground     = "Pomi is purring in the background (%s, %s, ends %s). Check on her with pomi peek."
-	msgBackgroundOpen = "Pomi is purring in the background (%s, until stopped). Check on her with pomi peek."
+	msgBackground     = "Pomi is purring in the background (%s, %s, ends %s). Check on her with pomi peek, or bring her back with pomi watch."
+	msgBackgroundOpen = "Pomi is purring in the background (%s, until stopped). Check on her with pomi peek, or bring her back with pomi watch."
 )
 
 // Ensurer makes sure a daemon is answering. daemon.Spawner satisfies it; app
@@ -58,7 +59,7 @@ func (a *Attached) Start(ctx context.Context, settings machine.Settings, opts co
 		_, err = fmt.Fprintln(a.out, backgroundLine(settings, started))
 		return err
 	}
-	return a.attach(ctx, settings, started)
+	return a.attach(ctx, view.Config{Mood: settings.Preset.Name, Warn: settings.Warn}, started)
 }
 
 func (a *Attached) reportAlreadyRunning() error {

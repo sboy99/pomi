@@ -13,6 +13,7 @@ const (
 	msgSkipShort   = "Skip to the next phase"
 
 	msgStatusShort = "Show what Pomi is doing"
+	msgWatchShort  = "Bring Pomi's live view back"
 	msgStopShort   = "Stop the session"
 
 	msgGoodbye = "Pomi going home. %s done.\n"

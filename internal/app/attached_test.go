@@ -117,7 +117,7 @@ func TestAttachedQuietPrintsBackgroundLineAndReturns(t *testing.T) {
 	if err != nil {
 		t.Fatalf("err = %v, want nil", err)
 	}
-	want := "Pomi is purring in the background (kitten, 4 lives, ends 15:05). Check on her with pomi peek.\n"
+	want := "Pomi is purring in the background (kitten, 4 lives, ends 15:05). Check on her with pomi peek, or bring her back with pomi watch.\n"
 	if out != want {
 		t.Errorf("output %q, want %q", out, want)
 	}
