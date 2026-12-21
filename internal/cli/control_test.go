@@ -42,7 +42,7 @@ var _ cli.Remote = (*ipc.Client)(nil)
 
 func runRemote(t *testing.T, remote cli.Remote, args ...string) (stdout, stderr string, code int) {
 	t.Helper()
-	root := cli.NewRoot("dev", &fakeStarter{}, remote, noDaemon)
+	root := cli.NewRoot("dev", &fakeStarter{}, remote, &fakeWatcher{}, noDaemon)
 	var out, errOut bytes.Buffer
 	root.SetOut(&out)
 	root.SetErr(&errOut)

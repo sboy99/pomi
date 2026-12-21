@@ -32,11 +32,12 @@ func main() {
 
 func newRoot() *cobra.Command {
 	client := ipc.NewClient(ipc.SocketPath())
+	attached := attachedStarter(client)
 	starter := chooseStarter{
 		foreground: app.Foreground{In: os.Stdin, Out: os.Stdout},
-		attached:   attachedStarter(client),
+		attached:   attached,
 	}
-	return cli.NewRoot(version, starter, client, runDaemon)
+	return cli.NewRoot(version, starter, client, attached, runDaemon)
 }
 
 // attachedStarter spawns `<this binary> daemon run` on demand.
