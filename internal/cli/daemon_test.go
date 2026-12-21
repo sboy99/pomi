@@ -16,7 +16,7 @@ func noDaemon(context.Context, bool) error { return nil }
 
 func runDaemon(t *testing.T, remote cli.Remote, daemonRun func(context.Context, bool) error, args ...string) (stdout, stderr string, code int) {
 	t.Helper()
-	root := cli.NewRoot("dev", &fakeStarter{}, remote, &fakeWatcher{}, daemonRun)
+	root := cli.NewRoot("pomi dev", &fakeStarter{}, remote, &fakeWatcher{}, daemonRun)
 	var out, errOut bytes.Buffer
 	root.SetOut(&out)
 	root.SetErr(&errOut)

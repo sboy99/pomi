@@ -16,11 +16,9 @@ import (
 	"github.com/sboy99/pomi/internal/daemon"
 	"github.com/sboy99/pomi/internal/ipc"
 	"github.com/sboy99/pomi/internal/menubar"
+	"github.com/sboy99/pomi/internal/version"
 	"github.com/spf13/cobra"
 )
-
-// version is set at build time with -ldflags "-X main.version=...".
-var version = "dev"
 
 // init pins the main goroutine to the main OS thread: the macOS menu bar
 // (Cocoa) must run its event loop there, and the daemon gives it that goroutine.
@@ -37,7 +35,7 @@ func newRoot() *cobra.Command {
 		foreground: app.Foreground{In: os.Stdin, Out: os.Stdout},
 		attached:   attached,
 	}
-	return cli.NewRoot(version, starter, client, attached, runDaemon)
+	return cli.NewRoot(version.String(), starter, client, attached, runDaemon)
 }
 
 // attachedStarter spawns `<this binary> daemon run` on demand.

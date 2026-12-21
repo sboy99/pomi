@@ -1,9 +1,14 @@
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 
+PKG := github.com/sboy99/pomi/internal/version
+COMMIT ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo none)
+DATE ?= $(shell date -u +%Y-%m-%d)
+LDFLAGS := -X $(PKG).Version=$(VERSION) -X $(PKG).Commit=$(COMMIT) -X $(PKG).Date=$(DATE)
+
 .PHONY: build test lint fmt check clean
 
 build:
-	go build -ldflags "-X main.version=$(VERSION)" -o bin/pomi ./cmd/pomi
+	go build -ldflags "$(LDFLAGS)" -o bin/pomi ./cmd/pomi
 
 test:
 	go test -race ./...

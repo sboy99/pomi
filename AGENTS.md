@@ -9,7 +9,7 @@ AGENTS.md                   project context (CLAUDE.md imports it)
 cmd/pomi/                   binary entrypoint
 assets/hq/                  source art (do not edit)
 docs/menubar.md             user page for the menu bar
-internal/                   packages (app, bus, cli, clock, config, daemon, ipc, machine, menubar, notify, sound, view, wording)
+internal/                   packages (app, bus, cli, clock, config, daemon, ipc, machine, menubar, notify, sound, version, view, wording)
 Makefile                    build, test, lint, fmt, check
 .golangci.yml               lint config
 .github/workflows/ci.yml    CI
