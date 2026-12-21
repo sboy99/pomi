@@ -19,7 +19,7 @@ func writeConfig(t *testing.T, body string) string {
 func noEnv(string) string { return "" }
 
 func TestDefaultMenuBar(t *testing.T) {
-	want := MenuBar{Enabled: true, MinWidth: 10, ShowTime: true, WarnFace: true}
+	want := MenuBar{Enabled: true, MinWidth: 0, ShowTime: true}
 	if got := DefaultMenuBar(); got != want {
 		t.Errorf("DefaultMenuBar = %+v, want %+v", got, want)
 	}
@@ -40,9 +40,9 @@ func TestLoadMenuBarEmptyPathGivesDefaults(t *testing.T) {
 }
 
 func TestLoadMenuBarReadsEveryKey(t *testing.T) {
-	path := writeConfig(t, "[menubar]\nenabled = false\nmin_width = 14\nshow_time = false\nwarn_face = false\n")
+	path := writeConfig(t, "[menubar]\nenabled = false\nmin_width = 14\nshow_time = false\n")
 	got, err := LoadMenuBar(path, noEnv)
-	want := MenuBar{Enabled: false, MinWidth: 14, ShowTime: false, WarnFace: false}
+	want := MenuBar{Enabled: false, MinWidth: 14, ShowTime: false}
 	if err != nil || got != want {
 		t.Errorf("got %+v, %v; want %+v", got, err, want)
 	}
@@ -61,7 +61,7 @@ func TestLoadMenuBarMinWidthRange(t *testing.T) {
 	for _, tt := range []struct {
 		width int
 		ok    bool
-	}{{5, false}, {6, true}, {20, true}, {21, false}, {0, false}, {-3, false}} {
+	}{{-1, false}, {0, true}, {4, true}, {20, true}, {21, false}, {-3, false}} {
 		body := "[menubar]\nmin_width = " + itoa(tt.width) + "\n"
 		_, err := LoadMenuBar(writeConfig(t, body), noEnv)
 		if (err == nil) != tt.ok {
@@ -88,7 +88,7 @@ func TestLoadMenuBarRejectsBadFiles(t *testing.T) {
 		"wrong type for enabled":   "[menubar]\nenabled = \"yes\"\n",
 		"wrong type for min_width": "[menubar]\nmin_width = \"wide\"\n",
 		"wrong type for show_time": "[menubar]\nshow_time = 1\n",
-		"wrong type for warn_face": "[menubar]\nwarn_face = \"no\"\n",
+		"removed warn_face key":    "[menubar]\nwarn_face = true\n",
 		"unknown key":              "[menubar]\nshow_clock = true\n",
 		"not toml":                 "[menubar\n",
 	} {

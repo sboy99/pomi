@@ -200,7 +200,7 @@ func lastTitle(h *harness) string {
 func TestRunWritesIdleOnReady(t *testing.T) {
 	h := start(t)
 	titles, menus := h.tray.snapshot()
-	if len(titles) != 1 || titles[0] != pad("o_o") || menus != 1 {
+	if len(titles) != 1 || titles[0] != "" || menus != 1 {
 		t.Errorf("got titles=%q menus=%d", titles, menus)
 	}
 }
@@ -209,8 +209,8 @@ func TestSecondPassedUpdatesTitle(t *testing.T) {
 	h := start(t)
 	h.mb.OnEvent(ev(machine.EventPhaseStarted, running(machine.PhaseFocus, 25*time.Minute)))
 	h.mb.OnEvent(ev(machine.EventSecondPassed, running(machine.PhaseFocus, 25*time.Minute-time.Second)))
-	if got := lastTitle(h); got != pad("0_0 24:59") {
-		t.Errorf("title = %q, want 0_0 24:59", got)
+	if got := lastTitle(h); got != "24:59" {
+		t.Errorf("title = %q, want 24:59", got)
 	}
 }
 
@@ -225,55 +225,13 @@ func TestUnchangedValuesAreNotRewritten(t *testing.T) {
 	}
 }
 
-func TestPauseShowsPausedFace(t *testing.T) {
+func TestPauseKeepsTheFrozenTime(t *testing.T) {
 	h := start(t)
 	s := running(machine.PhaseFocus, time.Minute)
 	h.mb.OnEvent(ev(machine.EventPhaseStarted, s))
 	h.mb.OnEvent(ev(machine.EventPaused, withStatus(s, machine.StatusPaused)))
-	if got := lastTitle(h); got != pad("o_0 1:00") {
+	if got := lastTitle(h); got != "1:00" {
 		t.Errorf("title = %q", got)
-	}
-}
-
-func TestWarnFaceFollowsStateWarn(t *testing.T) {
-	h := start(t)
-	s := running(machine.PhaseFocus, 8*time.Second)
-	s.Warn = 10 * time.Second
-	h.mb.OnEvent(ev(machine.EventSecondPassed, s))
-	if got := lastTitle(h); got != pad("O_O 0:08") {
-		t.Errorf("title = %q, want warn face", got)
-	}
-}
-
-func TestDoneRevertsToIdleAfterFiveSeconds(t *testing.T) {
-	h := start(t)
-	s := running(machine.PhaseBreak, 0)
-	h.mb.OnEvent(ev(machine.EventPhaseStarted, running(machine.PhaseFocus, time.Minute)))
-	h.mb.OnEvent(ev(machine.EventSessionEnded, withStatus(s, machine.StatusDone)))
-	if got := lastTitle(h); got != pad("^_^") {
-		t.Fatalf("title = %q, want done face", got)
-	}
-	h.clk.BlockUntil(1)
-	h.clk.Advance(doneDuration - time.Nanosecond)
-	if got := lastTitle(h); got != pad("^_^") {
-		t.Fatal("reverted too early")
-	}
-	h.clk.Advance(time.Nanosecond)
-	waitFor(t, func() bool { titles, _ := h.tray.snapshot(); return titles[len(titles)-1] == pad("o_o") })
-	if m := h.tray.lastMenu(); m[0].Kind != itemStart {
-		t.Errorf("menu after done = %+v, want idle menu with Start", m)
-	}
-}
-
-func TestNewSessionCancelsDoneRevert(t *testing.T) {
-	h := start(t)
-	h.mb.OnEvent(ev(machine.EventSessionEnded, withStatus(running(machine.PhaseBreak, 0), machine.StatusDone)))
-	h.clk.BlockUntil(1)
-	h.mb.OnEvent(ev(machine.EventPhaseStarted, running(machine.PhaseFocus, time.Minute)))
-	h.clk.Advance(doneDuration)
-	time.Sleep(20 * time.Millisecond) // negative check: nothing should change
-	if got := lastTitle(h); got != pad("0_0 1:00") {
-		t.Errorf("title = %q, want focus kept", got)
 	}
 }
 
@@ -283,7 +241,7 @@ func TestStoppedSessionReturnsToIdleAtOnce(t *testing.T) {
 	e := ev(machine.EventSessionEnded, withStatus(running(machine.PhaseFocus, time.Minute), machine.StatusDone))
 	e.Stopped = true
 	h.mb.OnEvent(e)
-	if got := lastTitle(h); got != pad("o_o") {
+	if got := lastTitle(h); got != "" {
 		t.Errorf("title = %q, want idle", got)
 	}
 }
@@ -381,17 +339,6 @@ func TestRunReturnsTrayError(t *testing.T) {
 	}
 }
 
-func waitFor(t *testing.T, cond func() bool) {
-	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
-	for !cond() {
-		if time.Now().After(deadline) {
-			t.Fatal("condition not met")
-		}
-		time.Sleep(time.Millisecond)
-	}
-}
-
 func TestSecondPassedUpdatesLabelWithoutRebuildingMenu(t *testing.T) {
 	h := start(t)
 	h.mb.OnEvent(ev(machine.EventPhaseStarted, running(machine.PhaseFocus, 25*time.Minute)))
@@ -403,7 +350,7 @@ func TestSecondPassedUpdatesLabelWithoutRebuildingMenu(t *testing.T) {
 	}
 	h.tray.mu.Lock()
 	defer h.tray.mu.Unlock()
-	if len(h.tray.labels) != 1 || h.tray.labels[0] != (labelUpdate{0, "Pomo 0 · 24:59"}) {
+	if len(h.tray.labels) != 1 || h.tray.labels[0] != (labelUpdate{2, "Pomo 0 · 24:59"}) {
 		t.Errorf("labels = %v", h.tray.labels)
 	}
 }

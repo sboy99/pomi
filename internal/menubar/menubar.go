@@ -4,15 +4,11 @@ import (
 	"log/slog"
 	"slices"
 	"sync"
-	"time"
 
 	"github.com/sboy99/pomi/internal/bus"
 	"github.com/sboy99/pomi/internal/clock"
 	"github.com/sboy99/pomi/internal/machine"
 )
-
-// doneDuration is how long Done stays on screen before the idle look returns.
-const doneDuration = 5 * time.Second
 
 // MenuBar mirrors session events into the menu bar and sends menu clicks to
 // the Controller.
@@ -28,7 +24,6 @@ type MenuBar struct {
 
 	mu      sync.Mutex
 	ready   bool
-	gen     int // bumped on each event; stale done-reverts are ignored
 	state   machine.State
 	title   string
 	menu    menuModel
@@ -78,17 +73,12 @@ func (m *MenuBar) Close() {
 // OnEvent shows the session state carried by e.
 func (m *MenuBar) OnEvent(e machine.Event) {
 	m.mu.Lock()
-	m.gen++
 	m.state = e.State
 	if e.Kind == machine.EventSessionEnded && e.Stopped {
 		m.state = machine.State{}
 	}
 	m.render()
-	gen := m.gen
 	m.mu.Unlock()
-	if e.State.Status == machine.StatusDone && !e.Stopped {
-		go m.revertAfterDone(gen)
-	}
 }
 
 func (m *MenuBar) onReady() {
@@ -101,23 +91,6 @@ func (m *MenuBar) onReady() {
 		m.tray.Quit() // Close ran before the tray was up
 	default:
 	}
-}
-
-// revertAfterDone shows idle once doneDuration passes, unless a newer event
-// arrived or the menu bar closed first.
-func (m *MenuBar) revertAfterDone(gen int) {
-	select {
-	case <-m.clock.After(doneDuration):
-	case <-m.quit:
-		return
-	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.gen != gen {
-		return
-	}
-	m.state = machine.State{}
-	m.render()
 }
 
 // render writes to the tray only the values that changed. Caller holds mu.

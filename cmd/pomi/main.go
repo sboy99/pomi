@@ -75,7 +75,7 @@ func runDaemon(ctx context.Context, noMenuBar bool) error {
 // newMenuBar returns the menu bar factory for the daemon: the real menu bar,
 // shaped by the [menubar] settings and warning as each session's settings say.
 func newMenuBar(log daemon.EventLogger, settings config.MenuBar) func(menubar.Controller) daemon.MenuBar {
-	opts := menubar.Options{MinWidth: settings.MinWidth, ShowTime: settings.ShowTime, WarnFace: settings.WarnFace}
+	opts := menubar.Options{MinWidth: settings.MinWidth, ShowTime: settings.ShowTime}
 	return func(c menubar.Controller) daemon.MenuBar {
 		return menubar.New(c, clock.NewReal(), slog.New(slog.NewTextHandler(logWriter{log}, nil)), opts)
 	}

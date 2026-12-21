@@ -22,7 +22,7 @@ const (
 
 // Bounds of the menu bar title width, in characters.
 const (
-	minMenuBarWidth = 6
+	minMenuBarWidth = 0
 	maxMenuBarWidth = 20
 )
 
@@ -30,17 +30,15 @@ const (
 type MenuBar struct {
 	// Enabled shows the menu bar at all.
 	Enabled bool
-	// MinWidth is the minimum title width in characters, 6 to 20.
+	// MinWidth is the minimum title width in characters, 0 to 20; 0 means no padding.
 	MinWidth int
-	// ShowTime shows the countdown; false shows the face only.
+	// ShowTime shows the countdown; false shows the timer icon only.
 	ShowTime bool
-	// WarnFace swaps in the warning face in the last Warn of a phase.
-	WarnFace bool
 }
 
 // DefaultMenuBar returns the settings a missing config file means.
 func DefaultMenuBar() MenuBar {
-	return MenuBar{Enabled: true, MinWidth: 10, ShowTime: true, WarnFace: true}
+	return MenuBar{Enabled: true, MinWidth: 0, ShowTime: true}
 }
 
 // menuBarFile is the on-disk shape; pointers tell an absent key from zero.
@@ -49,7 +47,6 @@ type menuBarFile struct {
 		Enabled  *bool `toml:"enabled"`
 		MinWidth *int  `toml:"min_width"`
 		ShowTime *bool `toml:"show_time"`
-		WarnFace *bool `toml:"warn_face"`
 	} `toml:"menubar"`
 }
 
@@ -109,7 +106,6 @@ func readMenuBarFile(path string) (MenuBar, error) {
 	t := f.MenuBar
 	setBool(&mb.Enabled, t.Enabled)
 	setBool(&mb.ShowTime, t.ShowTime)
-	setBool(&mb.WarnFace, t.WarnFace)
 	if t.MinWidth != nil {
 		mb.MinWidth = *t.MinWidth
 	}

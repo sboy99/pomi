@@ -1,31 +1,26 @@
 # Menu bar
 
-While the Pomi daemon runs, the macOS menu bar shows the live session as plain
-text: a cat face and the timer. There are no icons. Close the terminal and the
-menu bar keeps going.
+While the Pomi daemon runs, the macOS menu bar shows the live session like the
+system timer item: the timer symbol, a thin gap, then the time. Close the
+terminal and the menu bar keeps going.
 
-```text
-0_0 18:42
-```
+## Look
 
-## Faces
+- **Symbol.** The system `timer` symbol on the left. It follows light and dark
+  menu bars and the highlight when you click the item.
+- **Time.** `m:ss` or `mm:ss` in the system menu bar font, with monospaced
+  digits and the default label colour, centred with the symbol (the baseline is
+  lowered slightly) and level with the neighbouring items.
+- **Width.** The time is not padded, exactly like the system timer, so the gap
+  between symbol and digits matches it. The item grows by one digit once, at
+  `9:59` to `10:00`. For a fixed width, set `min_width = 5`: the time is padded
+  on the left with non-breaking spaces.
+- **States.** Idle shows the symbol alone. A running pomo or doro shows the
+  time counting down. Paused shows the frozen time. When a session ends the
+  symbol is shown alone again.
 
-The face alone tells you the state.
-
-| Face | Title example | Meaning |
-| --- | --- | --- |
-| `o_o` | `o_o` | Idle. No session is running. |
-| `0_0` | `0_0 18:42` | Focus time (a pomo) is counting down. |
-| `-_-` | `-_- 4:10` | Break time (a doro) is counting down. |
-| `o_0` | `o_0 18:42` | Paused (loafing). The time is frozen. |
-| `O_O` | `O_O 0:30` | The last 30 seconds of a running phase. |
-| `^_^` | `^_^` | The session just finished. After 5 seconds it goes back to `o_o`. |
-
-The warning window follows the session's `--whiskers` setting (30 seconds by
-default). A paused phase keeps `o_0` even inside it.
-
-The title is padded with spaces to a minimum width so the item does not jump as
-the digits change.
+The first time it runs, the item is placed next to the battery. Hold Cmd and
+drag it to move it; macOS remembers where you put it.
 
 ## Menu
 
@@ -61,7 +56,7 @@ Quit Pomi
 - **Start kitten / Start tiger** begin a 25/5 or a 50/10 session.
 - **Loaf** pauses, **Wake** resumes, **Hop** skips to the next phase (not
   available in the last doro of the last life).
-- **Stop** ends the session. Pomi and the menu bar stay; the title goes back to `o_o`.
+- **Stop** ends the session. Pomi and the menu bar stay; the item goes back to the symbol alone.
 - **Mute sounds** and **Notifications** are toggles with a check mark. They take
   effect at once, even mid-session, and last until the daemon exits. They do not
   change your config file.
@@ -84,19 +79,17 @@ file means the defaults.
 ```toml
 [menubar]
 enabled   = true   # show the menu bar at all
-min_width = 10     # minimum title width in characters, 6 to 20
-show_time = true   # false shows the face only
-warn_face = true   # false keeps the phase face in the last 30 seconds
+min_width = 0      # minimum time width in characters, 0 to 20 (0 = no padding)
+show_time = true   # false shows the symbol only
 ```
 
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `enabled` | `true` | Show the menu bar at all. |
-| `min_width` | `10` | Minimum title width in characters, 6 to 20. A longer title is never cut. |
-| `show_time` | `true` | `false` shows the face only (and no padding). |
-| `warn_face` | `true` | `false` keeps the phase face in the last warning window. |
+| `min_width` | `0` | Minimum time width in characters, 0 to 20; 0 means no padding. A longer time is never cut. |
+| `show_time` | `true` | `false` shows the symbol only. |
 
-An unknown key or an invalid value is an error that names the file and key, and
+The old `warn_face` key is gone and now counts as an unknown key. An unknown key or an invalid value is an error that names the file and key, and
 the daemon does not start until it is fixed.
 
 ## Turning the menu bar off

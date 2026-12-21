@@ -37,7 +37,8 @@ func tail(t toggles) menuModel {
 }
 
 func join(rows menuModel, t toggles) menuModel {
-	return append(append(menuModel{}, rows...), tail(t)...)
+	head := menuModel{{Kind: itemLabel, Label: headerLabel}, sep}
+	return append(append(head, rows...), tail(t)...)
 }
 
 type menuCase struct {
@@ -141,6 +142,15 @@ func TestStartItemsAreOnlyInTheIdleMenu(t *testing.T) {
 			if row.Kind == itemStart {
 				t.Errorf("%s menu has a Start row", st)
 			}
+		}
+	}
+}
+
+func TestHeaderIsFirstAndDisabledInEveryState(t *testing.T) {
+	for _, st := range []machine.Status{machine.StatusIdle, machine.StatusRunning, machine.StatusPaused, machine.StatusDone} {
+		m := newMenuModel(state(st, machine.PhaseFocus, 1, 4, time.Minute), toggles{})
+		if m[0].Kind != itemLabel || m[0].Label != headerLabel || m[0].Enabled || m[1].Kind != itemSeparator {
+			t.Errorf("%s: top rows = %+v, %+v", st, m[0], m[1])
 		}
 	}
 }
