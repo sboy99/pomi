@@ -1,21 +1,14 @@
-// Package menubar shows the live Pomi session in the macOS menu bar as plain
-// text: a cat face and the timer in one title, plus a click menu that
-// controls the session. There are no image files.
+// Package menubar shows the live Pomi session in the macOS menu bar: the
+// system timer symbol and, while a session runs or is paused, the time in
+// monospaced digits, like the system clock items. A click menu controls the
+// session.
 //
-// # Faces
+// # Title
 //
-// The face alone carries the state:
-//
-//	idle, no session            o_o
-//	running, pomo               0_0   0_0 18:42
-//	running, doro               -_-   -_- 4:10
-//	paused                      o_0   o_0 18:42
-//	done (5 seconds, then idle) ^_^
-//	last warn of a running phase O_O  O_O 0:30
-//
-// The title is padded on the right to Options.MinWidth so the item does not
-// jump as digits change. A paused phase keeps its paused face even inside the
-// warn window.
+// The text is m:ss or mm:ss. By default it is not padded, like the system
+// timer; Options.MinWidth pads it on the left with non-breaking spaces for a
+// fixed width.
+// Idle shows the symbol alone. Paused shows the frozen time.
 //
 // # Threads
 //

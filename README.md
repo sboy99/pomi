@@ -6,8 +6,8 @@ Status: in development
 
 ## Menu bar
 
-On macOS Pomi lives in the menu bar as plain text, such as `0_0 18:42`, with a
-click menu to start, loaf, hop and quit. See [docs/menubar.md](docs/menubar.md).
+On macOS Pomi lives in the menu bar as a timer symbol and the time, such as
+`18:42`, with a click menu to start, loaf, hop and quit. See [docs/menubar.md](docs/menubar.md).
 
 ## Development
 
