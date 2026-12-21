@@ -16,8 +16,8 @@ import (
 
 const (
 	msgAlreadyPurring = "Pomi is already purring on a session."
-	msgBackground     = "Pomi is purring in the background (%s, %s, ends %s). Check on her with pomi peek."
-	msgBackgroundOpen = "Pomi is purring in the background (%s, until stopped). Check on her with pomi peek."
+	msgBackground     = "Pomi is purring in the background (%s, %s, ends %s). Check on her with pomi peek, or bring her back with pomi watch."
+	msgBackgroundOpen = "Pomi is purring in the background (%s, until stopped). Check on her with pomi peek, or bring her back with pomi watch."
 )
 
 // Ensurer makes sure a daemon is answering. daemon.Spawner satisfies it; app
