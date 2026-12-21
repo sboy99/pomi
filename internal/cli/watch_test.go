@@ -24,7 +24,7 @@ func (f *fakeWatcher) Watch(ctx context.Context) error {
 
 func runWatch(t *testing.T, w *fakeWatcher, args ...string) (stderr string, code int) {
 	t.Helper()
-	root := cli.NewRoot("dev", &fakeStarter{}, &fakeRemote{}, w, noDaemon)
+	root := cli.NewRoot("pomi dev", &fakeStarter{}, &fakeRemote{}, w, noDaemon)
 	var out, errOut bytes.Buffer
 	root.SetOut(&out)
 	root.SetErr(&errOut)

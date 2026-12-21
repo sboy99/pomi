@@ -26,7 +26,7 @@ func (f *fakeStarter) Start(ctx context.Context, s machine.Settings, o config.Op
 
 func run(t *testing.T, starter cli.Starter, args ...string) (stdout, stderr string, code int) {
 	t.Helper()
-	root := cli.NewRoot("dev", starter, &fakeRemote{}, &fakeWatcher{}, noDaemon)
+	root := cli.NewRoot("pomi dev", starter, &fakeRemote{}, &fakeWatcher{}, noDaemon)
 	var out, errOut bytes.Buffer
 	root.SetOut(&out)
 	root.SetErr(&errOut)
@@ -109,7 +109,7 @@ func TestVersionFlagAndCommandPrintVersion(t *testing.T) {
 	for _, args := range [][]string{{"--version"}, {"version"}} {
 		stdout, _, code := run(t, &fakeStarter{}, args...)
 
-		if code != 0 || stdout != "pomi version dev\n" {
+		if code != 0 || stdout != "pomi dev\n" {
 			t.Errorf("%v: code=%d stdout=%q", args, code, stdout)
 		}
 	}

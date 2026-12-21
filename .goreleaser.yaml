@@ -1,0 +1,73 @@
+version: 2
+project_name: pomi
+
+builds:
+  - id: pomi-darwin
+    main: ./cmd/pomi
+    binary: pomi
+    env: [CGO_ENABLED=1]
+    goos: [darwin]
+    goarch: [arm64, amd64]
+    ldflags: &ldflags
+      - -s -w
+      - -X github.com/sboy99/pomi/internal/version.Version={{ if .IsSnapshot }}{{ .Version }}{{ else }}{{ .Tag }}{{ end }}
+      - -X github.com/sboy99/pomi/internal/version.Commit={{.ShortCommit}}
+      - -X github.com/sboy99/pomi/internal/version.Date={{ time "2006-01-02" }}
+  - id: pomi-linux
+    main: ./cmd/pomi
+    binary: pomi
+    env: [CGO_ENABLED=0]
+    goos: [linux]
+    goarch: [amd64, arm64]
+    ldflags: *ldflags
+
+archives:
+  - formats: [tar.gz]
+    name_template: "pomi_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+snapshot:
+  version_template: dev-snapshot
+
+release:
+  prerelease: auto
+
+changelog:
+  sort: asc
+  groups:
+    - title: Features
+      regexp: '^feat'
+      order: 0
+    - title: Fixes
+      regexp: '^fix'
+      order: 1
+    - title: Other
+      order: 2
+  filters:
+    exclude:
+      - '^docs:'
+      - '^chore:'
+
+brews:
+  - name: pomi
+    repository:
+      owner: sboy99
+      name: homebrew-tap
+      token: "{{ .Env.TAP_GITHUB_TOKEN }}"
+    directory: Formula
+    skip_upload: auto
+    homepage: https://sboy99.github.io/pomi/
+    description: Cat-themed pomodoro timer for the terminal and macOS menu bar
+    license: MIT
+    install: |
+      bin.install "pomi"
+    test: |
+      system "#{bin}/pomi", "--version"
+    caveats: |
+      Start with: pomi purr

@@ -23,3 +23,10 @@ jobs:
         if: runner.os == 'Linux'
         with:
           version: v2.16.0
+
+  shell:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: shellcheck docs/install.sh scripts/*.sh
+      - run: bash scripts/install_test.sh

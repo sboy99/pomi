@@ -5,7 +5,7 @@ const (
 	msgRootShort    = "Pomi, the cat who runs your Pomodoro"
 	msgStartShort   = "Start a focus session"
 	msgVersionShort = "Print the Pomi version"
-	msgVersionLine  = "pomi version %s\n"
+	msgVersionLine  = "%s\n"
 	msgErrorPrefix  = "Pomi: "
 
 	msgPauseShort  = "Pause the running session"
