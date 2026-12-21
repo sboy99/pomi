@@ -44,7 +44,11 @@ type toggles struct {
 	Notify bool
 }
 
+// headerLabel is the disabled first row of every menu.
+const headerLabel = "Pomi is live, Pomi is listening to it."
+
 var (
+	headerItem    = menuItem{Kind: itemLabel, Label: headerLabel}
 	separatorItem = menuItem{Kind: itemSeparator}
 	aboutItem     = menuItem{Kind: itemAbout, Label: "About Pomi", Enabled: true}
 	quitItem      = menuItem{Kind: itemQuit, Label: "Quit Pomi", Enabled: true}
@@ -52,6 +56,11 @@ var (
 
 // newMenuModel returns the menu to show for s with the toggles' check marks.
 func newMenuModel(s machine.State, t toggles) menuModel {
+	return append(menuModel{headerItem, separatorItem}, newBodyModel(s, t)...)
+}
+
+// newBodyModel returns the rows below the header.
+func newBodyModel(s machine.State, t toggles) menuModel {
 	tail := menuModel{
 		{Kind: itemMute, Label: "Mute sounds", Enabled: true, Checked: t.Muted},
 		{Kind: itemNotify, Label: "Notifications", Enabled: true, Checked: t.Notify},

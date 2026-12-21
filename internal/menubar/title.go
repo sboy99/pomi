@@ -9,43 +9,41 @@ import (
 )
 
 // DefaultMinWidth is the default minimum title width in characters. The
-// longest title, "-_- 99:59", is 9, so the item does not jump as digits change.
-const DefaultMinWidth = 10
+// item looks exactly like the system timer; set a width such as 5 to keep the
+// item from growing when 9:59 becomes 10:00.
+const DefaultMinWidth = 0
+
+// padChar pads the title on the left. AppKit trims trailing regular spaces
+// from a status item title, which would let the item change width as the
+// digits change; a leading non-breaking space survives.
+const padChar = "\u00a0"
 
 // Options shapes the menu bar title. The zero value is not useful; start
 // from DefaultOptions.
 type Options struct {
-	// MinWidth pads the title on the right with spaces up to this many
-	// characters. A longer title is never cut.
+	// MinWidth pads the time on the left up to this many characters. A longer
+	// time is never cut.
 	MinWidth int
-	// ShowTime shows the countdown next to the face; false shows the face only.
+	// ShowTime shows the countdown next to the timer icon; false shows the
+	// icon only.
 	ShowTime bool
-	// WarnFace swaps in the warning face during the last Warn of a running phase.
-	WarnFace bool
 }
 
 // DefaultOptions returns the options a fresh install uses.
 func DefaultOptions() Options {
-	return Options{MinWidth: DefaultMinWidth, ShowTime: true, WarnFace: true}
+	return Options{MinWidth: DefaultMinWidth, ShowTime: true}
 }
 
-// titleFor returns the menu bar title for state: the face, a space, then the
-// time. Padding is plain ASCII spaces; if macOS trims them in the title, pad
-// on the left with a non-breaking space instead.
+// titleFor returns the text next to the timer icon: the time as m:ss or mm:ss
+// padded on the left to MinWidth, or "" when there is no countdown to show.
+// All title building lives here; the darwin code only draws the string.
 func titleFor(state machine.State, opts Options) string {
-	face := faceFor(state)
-	if opts.WarnFace && inWarnWindow(state) {
-		face = FaceWarn
+	if !opts.ShowTime || !hasTime(state) {
+		return ""
 	}
-	if !opts.ShowTime {
-		return face.String()
-	}
-	title := face.String()
-	if hasTime(state) {
-		title += " " + formatRemaining(state.Remaining)
-	}
+	title := formatRemaining(state.Remaining)
 	if n := opts.MinWidth - len(title); n > 0 {
-		title += strings.Repeat(" ", n)
+		title = strings.Repeat(padChar, n) + title
 	}
 	return title
 }
@@ -53,13 +51,6 @@ func titleFor(state machine.State, opts Options) string {
 // hasTime reports whether state has a countdown worth showing.
 func hasTime(state machine.State) bool {
 	return state.Status == machine.StatusRunning || state.Status == machine.StatusPaused
-}
-
-// inWarnWindow reports whether a running phase is in its last Warn. A paused
-// phase never is, and a zero Warn turns the window off.
-func inWarnWindow(state machine.State) bool {
-	return state.Status == machine.StatusRunning && state.Warn > 0 &&
-		wholeSeconds(state.Remaining) <= wholeSeconds(state.Warn)
 }
 
 // wholeSeconds rounds d up to whole seconds, as a countdown shows it.

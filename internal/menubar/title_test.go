@@ -4,11 +4,35 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/sboy99/pomi/internal/machine"
 )
 
-func pad(s string) string { return s + strings.Repeat(" ", DefaultMinWidth-len(s)) }
+// fixedWidth is the min width the padding tests ask for.
+const fixedWidth = 5
+
+// fixedOptions pads the time to fixedWidth.
+func fixedOptions() Options {
+	opts := DefaultOptions()
+	opts.MinWidth = fixedWidth
+	return opts
+}
+
+// pad left-pads s with non-breaking spaces to fixedWidth.
+func pad(s string) string { return strings.Repeat(padChar, max(0, fixedWidth-len(s))) + s }
+
+func TestTitleForDefaultsToTheBareTime(t *testing.T) {
+	for want, d := range map[string]time.Duration{
+		"0:43":  43 * time.Second,
+		"9:59":  9*time.Minute + 59*time.Second,
+		"10:00": 10 * time.Minute,
+	} {
+		if got := titleFor(running(machine.PhaseFocus, d), DefaultOptions()); got != want {
+			t.Errorf("titleFor = %q, want %q (no padding by default)", got, want)
+		}
+	}
+}
 
 func TestTitleFor(t *testing.T) {
 	paused := func(d time.Duration) machine.State {
@@ -19,86 +43,62 @@ func TestTitleFor(t *testing.T) {
 		state machine.State
 		want  string
 	}{
-		{"idle", machine.State{Status: machine.StatusIdle}, pad("o_o")},
-		{"zero state is idle", machine.State{}, pad("o_o")},
-		{"full pomo", running(machine.PhaseFocus, 25*time.Minute), pad("0_0 25:00")},
-		{"pomo", running(machine.PhaseFocus, 18*time.Minute+42*time.Second), pad("0_0 18:42")},
-		{"doro", running(machine.PhaseBreak, 4*time.Minute+10*time.Second), pad("-_- 4:10")},
-		{"no leading zero on minutes", running(machine.PhaseFocus, 5*time.Minute+7*time.Second), pad("0_0 5:07")},
-		{"max 99 minutes", running(machine.PhaseBreak, 99*time.Minute+59*time.Second), pad("-_- 99:59")},
-		{"rounds partial seconds up", running(machine.PhaseFocus, 31*time.Second+time.Millisecond), pad("0_0 0:32")},
-		{"paused shows frozen time", paused(18*time.Minute + 42*time.Second), pad("o_0 18:42")},
-		{"paused inside warn window keeps paused face", paused(10 * time.Second), pad("o_0 0:10")},
-		{"done is face only", withStatus(running(machine.PhaseFocus, 0), machine.StatusDone), pad("^_^")},
-		{"warn at exactly warn left", running(machine.PhaseFocus, 30*time.Second), pad("O_O 0:30")},
-		{"no warn at warn+1", running(machine.PhaseFocus, 31*time.Second), pad("0_0 0:31")},
-		{"warn on last second", running(machine.PhaseBreak, time.Second), pad("O_O 0:01")},
+		{"idle has no text", machine.State{Status: machine.StatusIdle}, ""},
+		{"zero state has no text", machine.State{}, ""},
+		{"full pomo", running(machine.PhaseFocus, 25*time.Minute), pad("25:00")},
+		{"doro", running(machine.PhaseBreak, 4*time.Minute+10*time.Second), pad("4:10")},
+		{"no leading zero on minutes", running(machine.PhaseFocus, 5*time.Minute+7*time.Second), pad("5:07")},
+		{"max 99 minutes", running(machine.PhaseBreak, 99*time.Minute+59*time.Second), "99:59"},
+		{"rounds partial seconds up", running(machine.PhaseFocus, 31*time.Second+time.Millisecond), pad("0:32")},
+		{"paused shows frozen time", paused(18*time.Minute + 42*time.Second), pad("18:42")},
+		{"done has no text", withStatus(running(machine.PhaseFocus, 0), machine.StatusDone), ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := titleFor(tt.state, DefaultOptions()); got != tt.want {
+			if got := titleFor(tt.state, fixedOptions()); got != tt.want {
 				t.Errorf("titleFor = %q, want %q", got, tt.want)
 			}
 		})
 	}
 }
 
-func TestTitleForZeroWarnNeverWarns(t *testing.T) {
-	s := running(machine.PhaseFocus, time.Second)
-	s.Warn = 0
-	if got := titleFor(s, DefaultOptions()); got != pad("0_0 0:01") {
-		t.Errorf("titleFor = %q", got)
+func TestTitleForWidthIsConstantWhileTimeChanges(t *testing.T) {
+	for _, secs := range []int{1500, 1499, 600, 599, 61, 60, 59, 10, 1} {
+		got := titleFor(running(machine.PhaseFocus, time.Duration(secs)*time.Second), fixedOptions())
+		if n := utf8.RuneCountInString(got); n != fixedWidth {
+			t.Errorf("%ds: %q has %d characters, want %d", secs, got, n, fixedWidth)
+		}
 	}
 }
 
-func TestTitleForWidthIsConstantWhileTimeChanges(t *testing.T) {
-	for _, secs := range []int{1500, 1499, 600, 599, 61, 60, 59, 10, 1} {
-		got := titleFor(running(machine.PhaseFocus, time.Duration(secs)*time.Second), DefaultOptions())
-		if len(got) != DefaultMinWidth {
-			t.Errorf("%ds: len(%q) = %d, want %d", secs, got, len(got), DefaultMinWidth)
-		}
+func TestTitleForPadsOnTheLeftWithNonBreakingSpaces(t *testing.T) {
+	got := titleFor(running(machine.PhaseFocus, time.Minute), fixedOptions())
+	if !strings.HasPrefix(got, padChar) || strings.Contains(got, " ") || !strings.HasSuffix(got, "1:00") {
+		t.Errorf("titleFor = %q, want NBSP padding on the left and no plain spaces", got)
 	}
 }
 
 func TestTitleForHonoursMinWidth(t *testing.T) {
 	opts := DefaultOptions()
-	opts.MinWidth = 14
-	if got := titleFor(running(machine.PhaseFocus, time.Minute), opts); len(got) != 14 {
-		t.Errorf("len(%q) = %d, want 14", got, len(got))
+	opts.MinWidth = 9
+	got := titleFor(running(machine.PhaseFocus, time.Minute), opts)
+	if n := utf8.RuneCountInString(got); n != 9 {
+		t.Errorf("%q has %d characters, want 9", got, n)
 	}
 }
 
-func TestTitleForNeverCutsALongTitle(t *testing.T) {
+func TestTitleForNeverCutsALongTime(t *testing.T) {
 	opts := DefaultOptions()
-	opts.MinWidth = 6
-	got := titleFor(running(machine.PhaseBreak, 99*time.Minute+59*time.Second), opts)
-	if got != "-_- 99:59" {
-		t.Errorf("titleFor = %q, want the full title", got)
+	opts.MinWidth = 4
+	if got := titleFor(running(machine.PhaseBreak, 99*time.Minute+59*time.Second), opts); got != "99:59" {
+		t.Errorf("titleFor = %q, want the full time", got)
 	}
 }
 
-func TestTitleForFaceOnly(t *testing.T) {
+func TestTitleForIconOnly(t *testing.T) {
 	opts := DefaultOptions()
 	opts.ShowTime = false
-	tests := []struct {
-		state machine.State
-		want  string
-	}{
-		{running(machine.PhaseFocus, time.Minute*10), "0_0"},
-		{running(machine.PhaseFocus, 5*time.Second), "O_O"},
-		{machine.State{}, "o_o"},
-	}
-	for _, tt := range tests {
-		if got := titleFor(tt.state, opts); got != tt.want {
-			t.Errorf("titleFor = %q, want %q (no padding without the time)", got, tt.want)
-		}
-	}
-}
-
-func TestTitleForWarnFaceOff(t *testing.T) {
-	opts := DefaultOptions()
-	opts.WarnFace = false
-	if got := titleFor(running(machine.PhaseFocus, 10*time.Second), opts); got != pad("0_0 0:10") {
-		t.Errorf("titleFor = %q, want the phase face", got)
+	if got := titleFor(running(machine.PhaseFocus, time.Minute*10), opts); got != "" {
+		t.Errorf("titleFor = %q, want empty with show_time off", got)
 	}
 }

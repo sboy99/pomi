@@ -6,7 +6,7 @@ type tray interface {
 	// Run blocks until Quit. It calls onReady once the tray can take
 	// updates, and onClick with each clicked menu row.
 	Run(onReady func(), onClick func(item menuItem)) error
-	// SetTitle shows title as the item's text. The item has no image.
+	// SetTitle shows title as the text next to the timer symbol; "" shows the symbol alone.
 	SetTitle(title string)
 	// SetMenu replaces the click menu.
 	SetMenu(menu menuModel)
