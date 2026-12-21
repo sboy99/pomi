@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Pomi</title>
+<meta name="description" content="Cat-themed Pomodoro timer for the terminal and the macOS menu bar.">
+<style>
+  :root {
+    --bg: #fffaf3;
+    --fg: #2b2118;
+    --muted: #6b5d50;
+    --card: #f4ebdd;
+    --border: #e0d3bf;
+    --accent: #b5541c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1b1612;
+      --fg: #f1e8dc;
+      --muted: #b3a595;
+      --card: #272019;
+      --border: #3d3328;
+      --accent: #f0a56b;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 1.0625rem/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 40rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
+  h1 { font-size: 2.5rem; margin: 0 0 .25rem; }
+  h2 { font-size: 1.25rem; margin: 2.5rem 0 .75rem; }
+  p { margin: 0 0 1rem; }
+  .pitch { color: var(--muted); font-size: 1.25rem; }
+  a { color: var(--accent); }
+  a:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  pre, code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  pre {
+    margin: 0;
+    padding: .75rem 1rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: .5rem;
+    overflow-x: auto;
+    font-size: .95rem;
+  }
+  .install { margin-bottom: 1rem; }
+  .install .label { display: block; color: var(--muted); font-size: .9rem; margin-bottom: .25rem; }
+  .row { display: flex; gap: .5rem; align-items: stretch; }
+  .row pre { flex: 1; }
+  button {
+    font: inherit;
+    font-size: .9rem;
+    color: var(--fg);
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: .5rem;
+    padding: 0 .9rem;
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  button[hidden] { display: none; }
+  table { border-collapse: collapse; width: 100%; font-size: .95rem; }
+  th, td { text-align: left; vertical-align: top; padding: .5rem .6rem; border: 1px solid var(--border); }
+  ul { padding-left: 1.25rem; }
+  footer { margin-top: 3rem; color: var(--muted); font-size: .9rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Pomi</h1>
+  <p class="pitch">A cat who runs your Pomodoro in the terminal and the macOS menu bar.</p>
+
+  <h2>Install</h2>
+  <div class="install">
+    <span class="label">Homebrew</span>
+    <div class="row">
+      <pre><code>brew install sboy99/tap/pomi</code></pre>
+      <button type="button" class="copy" hidden>Copy</button>
+    </div>
+  </div>
+  <div class="install">
+    <span class="label">Or without Homebrew (macOS and Linux)</span>
+    <div class="row">
+      <pre><code>curl -fsSL https://sboy99.github.io/pomi/install.sh | bash</code></pre>
+      <button type="button" class="copy" hidden>Copy</button>
+    </div>
+  </div>
+
+  <h2>Quick start</h2>
+<pre><code>pomi purr    # start a focus session
+pomi loaf    # pause
+pomi wake    # resume
+pomi hop     # skip to the next phase
+pomi peek    # see what Pomi is doing
+pomi stop    # stop the session</code></pre>
+
+  <h2>Links</h2>
+  <ul>
+    <li><a href="https://github.com/sboy99/pomi/blob/main/docs/commands.md">Every command, alias and flag</a></li>
+    <li><a href="https://github.com/sboy99/pomi/blob/main/docs/menubar.md">The macOS menu bar</a></li>
+    <li><a href="install.sh">The install script</a></li>
+    <li><a href="https://github.com/sboy99/pomi">Source on GitHub</a></li>
+  </ul>
+
+  <h2>Sounds and licences</h2>
+  <table>
+    <thead><tr><th>What</th><th>Licence</th></tr></thead>
+    <tbody>
+      <tr><td>Pomi source code</td><td>MIT</td></tr>
+      <tr><td>Bundled sounds (<code>start-chime.wav</code>, <code>ping.wav</code>, <code>countdown.wav</code>)</td><td>Personal use only. Origin and licence are not recorded, so they are not cleared for redistribution. Stable releases are blocked until they are replaced with original or licensed sounds.</td></tr>
+    </tbody>
+  </table>
+
+  <footer>No tracking, no cookies, no external fonts.</footer>
+</main>
+<script>
+  document.querySelectorAll(".copy").forEach(function (button) {
+    var text = button.parentNode.querySelector("code").textContent;
+    if (!navigator.clipboard) { return; }
+    button.hidden = false;
+    button.addEventListener("click", function () {
+      navigator.clipboard.writeText(text).then(function () {
+        button.textContent = "Copied";
+        setTimeout(function () { button.textContent = "Copy"; }, 1500);
+      });
+    });
+  });
+</script>
+</body>
+</html>
