@@ -118,7 +118,7 @@ func attachExpectingLoss(t *testing.T, client *ipc.Client) (string, *fakeTerm, e
 	a.live.in = pr
 
 	errc := make(chan error, 1)
-	go func() { errc <- a.attach(context.Background(), machine.DefaultSettings(), *runningState()) }()
+	go func() { errc <- a.attach(context.Background(), view.Config{}, *runningState()) }()
 	ticks.ch <- time.Now()
 	err := <-errc
 	return out.String(), f, err

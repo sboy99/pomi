@@ -10,6 +10,7 @@ import (
 	"github.com/sboy99/pomi/internal/config"
 	"github.com/sboy99/pomi/internal/ipc"
 	"github.com/sboy99/pomi/internal/machine"
+	"github.com/sboy99/pomi/internal/view"
 	"github.com/sboy99/pomi/internal/wording"
 )
 
@@ -58,7 +59,7 @@ func (a *Attached) Start(ctx context.Context, settings machine.Settings, opts co
 		_, err = fmt.Fprintln(a.out, backgroundLine(settings, started))
 		return err
 	}
-	return a.attach(ctx, settings, started)
+	return a.attach(ctx, view.Config{Mood: settings.Preset.Name, Warn: settings.Warn}, started)
 }
 
 func (a *Attached) reportAlreadyRunning() error {

@@ -91,13 +91,13 @@ func (d detachOnStop) Stop() (machine.State, error) { return d.State() }
 // attach renders the daemon session from polled state until it is done, q
 // detaches, ctx is cancelled or the daemon goes away. Detaching and
 // cancelling return nil; the terminal is restored on every path.
-func (a *Attached) attach(ctx context.Context, settings machine.Settings, first machine.State) error {
+func (a *Attached) attach(ctx context.Context, cfg view.Config, first machine.State) error {
 	t := a.live.terminalOrPlain()
 	viewOut := a.out
 	if t.isTerminal() {
 		viewOut = crlfWriter{w: a.out}
 	}
-	v := view.NewView(viewOut, a.live.style, view.Config{Mood: settings.Preset.Name, Warn: settings.Warn}, time.Now)
+	v := view.NewView(viewOut, a.live.style, cfg, time.Now)
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
