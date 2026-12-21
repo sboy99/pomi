@@ -5,7 +5,7 @@ COMMIT ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo none)
 DATE ?= $(shell date -u +%Y-%m-%d)
 LDFLAGS := -X $(PKG).Version=$(VERSION) -X $(PKG).Commit=$(COMMIT) -X $(PKG).Date=$(DATE)
 
-.PHONY: build test lint fmt check clean
+.PHONY: build test lint fmt check snapshot clean
 
 build:
 	go build -ldflags "$(LDFLAGS)" -o bin/pomi ./cmd/pomi
@@ -24,6 +24,9 @@ check:
 	go vet ./...
 	$(MAKE) lint
 	$(MAKE) test
+
+snapshot:
+	goreleaser release --snapshot --clean --skip=publish
 
 clean:
 	rm -rf bin
