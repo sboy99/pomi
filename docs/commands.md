@@ -1,7 +1,7 @@
 # Commands
 
 Every Pomi command, alias and flag. Aliases are interchangeable: `pomi purr`
-and `pomi start` do the same thing. Command names are case-insensitive.
+and `pomi start` do the same thing.
 
 Run `pomi <command> --help` for the same list in your terminal.
 

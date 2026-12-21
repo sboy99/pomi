@@ -5,6 +5,7 @@
 # Environment:
 #   POMI_VERSION      release tag to install, for example v0.1.0 (default: latest)
 #   POMI_INSTALL_DIR  folder to install into (default: /usr/local/bin, else ~/.local/bin)
+#   POMI_DEFAULT_DIR  internal, for tests only: replaces /usr/local/bin as the first choice
 # Flags:
 #   --uninstall       remove the installed binary
 #
@@ -121,7 +122,7 @@ main() {
     mv -f "$dir/.$binary.new" "$dir/$binary"
 
     say "Installed $dir/$binary"
-    "$dir/$binary" --version || true
+    "$dir/$binary" --version || printf 'pomi: warning: %s/%s did not run --version; the install may be broken\n' "$dir" "$binary" >&2
     case ":$PATH:" in
       *":$dir:"*) ;;
       *) say "Add Pomi to your PATH:"

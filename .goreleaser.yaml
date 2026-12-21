@@ -10,9 +10,9 @@ builds:
     goarch: [arm64, amd64]
     ldflags: &ldflags
       - -s -w
-      - -X github.com/sboy99/pomi/internal/version.Version={{.Version}}
+      - -X github.com/sboy99/pomi/internal/version.Version={{ if .IsSnapshot }}{{ .Version }}{{ else }}{{ .Tag }}{{ end }}
       - -X github.com/sboy99/pomi/internal/version.Commit={{.ShortCommit}}
-      - -X github.com/sboy99/pomi/internal/version.Date={{.Date}}
+      - -X github.com/sboy99/pomi/internal/version.Date={{ time "2006-01-02" }}
   - id: pomi-linux
     main: ./cmd/pomi
     binary: pomi

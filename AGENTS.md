@@ -17,7 +17,10 @@ docs/menubar.md             user page for the menu bar
 internal/                   packages (app, bus, cli, clock, config, daemon, ipc, machine, menubar, notify, sound, version, view, wording)
 Makefile                    build, test, lint, fmt, check
 .golangci.yml               lint config
-.github/workflows/ci.yml    CI
+.github/workflows/ci.yml    CI (test job, shell job: shellcheck and installer tests)
+.github/workflows/release.yml  release on tag push
+.goreleaser.yaml            release build, archives, checksums, Homebrew tap
+scripts/                    installer test (install_test.sh)
 docs/agents/                agent skill config: issue tracker, triage labels, domain docs
 go.mod                      module definition
 ```
